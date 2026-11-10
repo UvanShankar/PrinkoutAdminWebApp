@@ -307,3 +307,26 @@ export interface AdminAuth {
   refreshToken?: string;
   admin: AdminUser;
 }
+
+export interface ServiceableLocation {
+  pincode: string;
+  area: string;
+  city: string;
+  state: string;
+  active: boolean;
+  tier?: string;
+  notes?: string;
+  merchantsCount?: number;
+  ordersCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ServiceabilityCheckResult {
+  serviceable: boolean;
+  status: 'ACTIVE' | 'COMING_SOON';
+  pincode: string;
+  location?: ServiceableLocation | null;
+  message: string;
+  supportedPincodes?: { pincode: string; area: string; city: string }[];
+}

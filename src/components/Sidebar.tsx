@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
+  MapPin,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -36,6 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'merchants', label: 'Merchants', icon: Store },
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'pricing', label: 'Pricing & Commission', icon: BadgePercent },
+    { id: 'locations', label: 'Service Locations', icon: MapPin },
   ];
 
   const reportTabs = [

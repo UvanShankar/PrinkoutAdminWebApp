@@ -8,6 +8,7 @@ import { MerchantsScreen } from './screens/MerchantsScreen';
 import { CustomersScreen } from './screens/CustomersScreen';
 import { PricingCommissionScreen } from './screens/PricingCommissionScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
+import { ServiceLocationsScreen } from './screens/ServiceLocationsScreen';
 import { AdminAuth } from './types';
 
 export default function App() {
@@ -71,6 +72,12 @@ export default function App() {
           subtitle: 'Set and manage commission structure, thresholds, convenience fees, and pricing.',
           breadcrumb: 'Platform Management',
         };
+      case 'locations':
+        return {
+          title: 'Service Locations & Pincode Coverage',
+          subtitle: 'Define the exact cities, areas, and pincodes where Prinkout operates. Users and merchants outside these pincodes will see "Coming Soon".',
+          breadcrumb: 'Platform Management',
+        };
       case 'reports':
       default:
         return {
@@ -109,6 +116,7 @@ export default function App() {
           {activeScreen === 'merchants' && <MerchantsScreen />}
           {activeScreen === 'customers' && <CustomersScreen />}
           {activeScreen === 'pricing' && <PricingCommissionScreen initialSubtab={pricingSubtab} />}
+          {activeScreen === 'locations' && <ServiceLocationsScreen />}
           {activeScreen === 'reports' && (
             <ReportsScreen
               initialSubtab={reportSubtab}

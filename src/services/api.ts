@@ -107,6 +107,27 @@ export const api = {
     const res = await client.post('/admin/pricing-config', config);
     return res.data.data;
   },
+
+  // Serviceable Locations & Pincodes
+  getServiceableLocations: async (): Promise<any[]> => {
+    const res = await client.get('/admin/serviceable-locations');
+    return res.data.data;
+  },
+
+  saveServiceableLocation: async (location: any): Promise<any> => {
+    const res = await client.post('/admin/serviceable-locations', location);
+    return res.data.data;
+  },
+
+  deleteServiceableLocation: async (pincode: string): Promise<any> => {
+    const res = await client.delete(`/admin/serviceable-locations/${encodeURIComponent(pincode)}`);
+    return res.data.data;
+  },
+
+  checkServiceability: async (pincode: string): Promise<any> => {
+    const res = await client.get('/serviceability/check', { params: { pincode } });
+    return res.data.data;
+  },
 };
 
 export default api;
