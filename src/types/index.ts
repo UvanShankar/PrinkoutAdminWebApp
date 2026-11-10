@@ -174,6 +174,8 @@ export interface ServicesAnalytics {
   totalOrders: number;
   totalGmv: number;
   platformRevenue: number;
+  mostOrderedService?: string;
+  revenueByService?: any[];
   servicesBreakdown: {
     name: string;
     orders: number;
@@ -233,10 +235,20 @@ export interface OrderItem {
   fileName?: string;
 }
 
+export interface SplitSettlementConfig {
+  enabled: boolean;
+  transferMode: 'hold_until_fulfillment' | 'instant_auto_transfer';
+  holdReleaseTrigger: 'order_ready' | 'order_completed';
+  allowFallbackToStandard: boolean;
+  autoReleaseMinutes?: number;
+  notifyMerchantOnRelease?: boolean;
+}
+
 export interface PricingConfig {
   commissionRate: number;
   minCommission: number;
   waiverThreshold: number;
+  splitSettlement?: SplitSettlementConfig;
   commissionTiers: {
     id: number;
     range: string;
