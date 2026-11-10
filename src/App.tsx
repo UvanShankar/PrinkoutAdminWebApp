@@ -1,17 +1,34 @@
 import React, { useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
+import { LoginScreen } from './screens/LoginScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { OrdersScreen } from './screens/OrdersScreen';
 import { MerchantsScreen } from './screens/MerchantsScreen';
 import { CustomersScreen } from './screens/CustomersScreen';
 import { PricingCommissionScreen } from './screens/PricingCommissionScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
+import { AdminAuth } from './types';
 
 export default function App() {
+  const [auth, setAuth] = useState<AdminAuth | null>(() => {
+    try {
+      const stored = localStorage.getItem('prinkout_admin_auth');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
   const [activeScreen, setActiveScreen] = useState<string>('reports');
   const [reportSubtab, setReportSubtab] = useState<string>('overview');
   const [pricingSubtab, setPricingSubtab] = useState<string>('rules');
+
+  const handleLogout = () => {
+    localStorage.removeItem('prinkout_admin_token');
+    localStorage.removeItem('prinkout_admin_auth');
+    setAuth(null);
+  };
 
   const handleNavigate = (screenId: string, subtab?: string) => {
     setActiveScreen(screenId);
@@ -21,6 +38,10 @@ export default function App() {
       setPricingSubtab(subtab);
     }
   };
+
+  if (!auth) {
+    return <LoginScreen onLoginSuccess={(authData) => setAuth(authData)} />;
+  }
 
   const getHeaderMeta = () => {
     switch (activeScreen) {
@@ -68,6 +89,7 @@ export default function App() {
         activeScreen={activeScreen}
         onNavigate={handleNavigate}
         reportSubtab={reportSubtab}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Pane */}
@@ -76,6 +98,9 @@ export default function App() {
           title={meta.title}
           subtitle={meta.subtitle}
           breadcrumb={meta.breadcrumb}
+          adminName={auth.admin?.name || 'Sabarish S'}
+          adminEmail={auth.admin?.email || 'admin@prinkout.com'}
+          onLogout={handleLogout}
         />
 
         <main style={{ flex: 1, overflowY: 'auto' }}>

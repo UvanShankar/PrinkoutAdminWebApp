@@ -293,3 +293,17 @@ export interface PricingConfig {
     minOrderValue: number;
   };
 }
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  mobile?: string;
+}
+
+export interface AdminAuth {
+  token: string;
+  refreshToken?: string;
+  admin: AdminUser;
+}

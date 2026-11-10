@@ -24,7 +24,25 @@ const client = axios.create({
   },
 });
 
+client.interceptors.request.use((config) => {
+  const token = localStorage.getItem('prinkout_admin_token');
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 export const api = {
+  // Admin Auth
+  login: async (email: string): Promise<any> => {
+    const res = await client.post('/admin/auth/login', { email });
+    return res.data;
+  },
+
+  verifyOtp: async (email: string, otp: string): Promise<any> => {
+    const res = await client.post('/admin/auth/verify-otp', { email, otp });
+    return res.data;
+  },
   // Analytics
   getOverviewAnalytics: async (params?: Record<string, any>): Promise<OverviewAnalytics> => {
     const res = await client.get('/admin/analytics/overview', { params });

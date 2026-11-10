@@ -12,18 +12,21 @@ import {
   Settings,
   ChevronDown,
   ChevronRight,
+  LogOut,
 } from 'lucide-react';
 
 interface SidebarProps {
   activeScreen: string;
   onNavigate: (screenId: string, subtab?: string) => void;
   reportSubtab?: string;
+  onLogout?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeScreen,
   onNavigate,
   reportSubtab = 'overview',
+  onLogout,
 }) => {
   const [reportsOpen, setReportsOpen] = React.useState(true);
 
@@ -323,6 +326,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <Settings size={18} color="#64748B" />
           <span>Settings</span>
         </button>
+
+        {/* Logout */}
+        {onLogout && (
+          <button
+            onClick={onLogout}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '9px 12px',
+              borderRadius: 8,
+              backgroundColor: 'transparent',
+              color: '#EF4444',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 13,
+              fontWeight: 500,
+              textAlign: 'left',
+              marginTop: 4,
+              transition: 'background-color 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#FEF2F2')}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+          >
+            <LogOut size={18} color="#EF4444" />
+            <span>Sign Out</span>
+          </button>
+        )}
       </div>
 
       {/* Footer Status */}
