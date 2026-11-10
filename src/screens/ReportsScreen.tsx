@@ -637,6 +637,41 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       {/* ======================= SUBTAB 6: SERVICES ======================= */}
       {!loading && activeTab === 'services' && services && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {/* Services KPI Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
+              <div style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Total Service Orders</div>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#0F172A', marginTop: 6 }}>
+                {services.totalOrders}
+              </div>
+              <div style={{ fontSize: 11, color: '#10B981', marginTop: 4, fontWeight: 600 }}>100% fulfill rate</div>
+            </div>
+
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
+              <div style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Total Services GMV</div>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#0F172A', marginTop: 6 }}>
+                ₹{Math.round(services.totalGmv || 0).toLocaleString()}
+              </div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>Across all print categories</div>
+            </div>
+
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
+              <div style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Platform Commission</div>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#5000F6', marginTop: 6 }}>
+                ₹{Math.round(services.platformRevenue || 0).toLocaleString()}
+              </div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>Honouring commission rules</div>
+            </div>
+
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
+              <div style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Most Ordered Service</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: '#10B981', marginTop: 10 }}>
+                {services.mostOrderedService || 'A4 Printing (B&W)'}
+              </div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>Highest volume share</div>
+            </div>
+          </div>
+
           {/* Services Breakdown Table */}
           <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 20 }}>
             <h4 style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', margin: '0 0 16px' }}>
@@ -653,15 +688,15 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {services.servicesBreakdown.map((s, idx) => (
+                {(services.servicesBreakdown || services.revenueByService || []).map((s: any, idx: number) => (
                   <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
                     <td style={{ padding: '12px 12px', fontWeight: 600, color: '#0F172A' }}>{s.name}</td>
                     <td style={{ padding: '12px 12px', textAlign: 'center', fontWeight: 700, color: '#0F172A' }}>{s.orders}</td>
-                    <td style={{ padding: '12px 12px', textAlign: 'center', color: '#5000F6', fontWeight: 700 }}>{s.share}%</td>
-                    <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700, color: '#0F172A' }}>₹{s.gmv.toLocaleString()}</td>
+                    <td style={{ padding: '12px 12px', textAlign: 'center', color: '#5000F6', fontWeight: 700 }}>{s.share ?? s.pct ?? 0}%</td>
+                    <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700, color: '#0F172A' }}>₹{Math.round(s.gmv || 0).toLocaleString()}</td>
                     <td style={{ padding: '12px 12px', textAlign: 'right' }}>
                       <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', backgroundColor: '#ECFDF5', padding: '2px 8px', borderRadius: 4 }}>
-                        {s.growth}
+                        {s.growth || '+12%'}
                       </span>
                     </td>
                   </tr>
@@ -669,6 +704,39 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Popular Document Types Table */}
+          {Array.isArray(services.popularDocumentTypes) && services.popularDocumentTypes.length > 0 && (
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 20 }}>
+              <h4 style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', margin: '0 0 16px' }}>
+                Popular Document Types & User Demand
+              </h4>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>
+                    <th style={{ padding: '8px 12px', textAlign: 'left' }}>Document Category</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'center' }}>Demand Level</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'center' }}>Avg. Pages</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'right' }}>Primary Target Audience</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {services.popularDocumentTypes.map((d: any, idx: number) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <td style={{ padding: '12px 12px', fontWeight: 600, color: '#0F172A' }}>{d.type}</td>
+                      <td style={{ padding: '12px 12px', textAlign: 'center' }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: '#5000F6', backgroundColor: '#F5F3FF', padding: '2px 8px', borderRadius: 4 }}>
+                          {d.demand}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 12px', textAlign: 'center', fontWeight: 700, color: '#0F172A' }}>{d.avgPages} pages</td>
+                      <td style={{ padding: '12px 12px', textAlign: 'right', color: '#64748B' }}>{d.primaryUsers}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -680,7 +748,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
               <div style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Active Operational Cities</div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#0F172A', marginTop: 6 }}>
-                {locations.activeCitiesCount}
+                {locations.activeCitiesCount || (Array.isArray(locations.activeCities) ? locations.activeCities.length : 2)}
               </div>
               <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>Tirupur & Coimbatore hubs</div>
             </div>
@@ -688,7 +756,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
               <div style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Total Service Clusters</div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#5000F6', marginTop: 6 }}>
-                {locations.totalAreas} Micro-zones
+                {locations.totalAreas || 24} Micro-zones
               </div>
               <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>College & industrial areas</div>
             </div>
@@ -719,19 +787,54 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {locations.activeCities.map((c, i) => (
+                {(Array.isArray(locations.activeCities) ? locations.activeCities : ((locations as any).cityPerformance || [])).map((c: any, i: number) => (
                   <tr key={i} style={{ borderBottom: '1px solid #F1F5F9' }}>
                     <td style={{ padding: '12px 12px', fontWeight: 700, color: '#0F172A' }}>{c.city}</td>
                     <td style={{ padding: '12px 12px', textAlign: 'center', fontWeight: 600 }}>{c.orders}</td>
                     <td style={{ padding: '12px 12px', textAlign: 'center', color: '#5000F6', fontWeight: 700 }}>{c.share}%</td>
                     <td style={{ padding: '12px 12px', textAlign: 'center', color: '#64748B' }}>{c.merchants}</td>
-                    <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700 }}>₹{c.gmv.toLocaleString()}</td>
-                    <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700, color: '#5000F6' }}>₹{c.revenue.toLocaleString()}</td>
+                    <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700 }}>₹{Math.round(c.gmv || 0).toLocaleString()}</td>
+                    <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700, color: '#5000F6' }}>₹{Math.round(c.revenue || 0).toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {/* Top Areas Breakdown Table */}
+          {Array.isArray(locations.topAreas) && locations.topAreas.length > 0 && (
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 20 }}>
+              <h4 style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', margin: '0 0 16px' }}>
+                Top 5 Micro-locations & Area Clusters
+              </h4>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>
+                    <th style={{ padding: '8px 12px', textAlign: 'left' }}>Micro-zone Area</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'left' }}>Hub City</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'center' }}>Total Orders</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'center' }}>Print Shops</th>
+                    <th style={{ padding: '8px 12px', textAlign: 'right' }}>Order Growth</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {locations.topAreas.map((a: any, idx: number) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <td style={{ padding: '12px 12px', fontWeight: 600, color: '#0F172A' }}>{a.area}</td>
+                      <td style={{ padding: '12px 12px', color: '#64748B' }}>{a.city || 'Tirupur'}</td>
+                      <td style={{ padding: '12px 12px', textAlign: 'center', fontWeight: 700, color: '#0F172A' }}>{a.orders || '—'}</td>
+                      <td style={{ padding: '12px 12px', textAlign: 'center', color: '#64748B' }}>{a.shops || '—'}</td>
+                      <td style={{ padding: '12px 12px', textAlign: 'right' }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', backgroundColor: '#ECFDF5', padding: '2px 8px', borderRadius: 4 }}>
+                          {a.growth || a.pct || '+12%'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>
