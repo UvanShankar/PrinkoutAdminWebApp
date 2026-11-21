@@ -39,10 +39,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
       // Call API
       const res = await api.verifyOtp(DEFAULT_EMAIL, DEFAULT_OTP);
+      if (!res?.data?.token) {
+        throw new Error('Authentication failed: No valid session token returned');
+      }
+
       const authData: AdminAuth = {
-        token: res?.data?.token || 'admin-demo-token-123456',
-        refreshToken: res?.data?.refreshToken,
-        admin: res?.data?.admin || {
+        token: res.data.token,
+        refreshToken: res.data.refreshToken,
+        admin: res.data.admin || {
           id: 'ADMIN#PRIMARY',
           name: 'Sabarish S',
           email: DEFAULT_EMAIL,
@@ -54,20 +58,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       localStorage.setItem('prinkout_admin_auth', JSON.stringify(authData));
       onLoginSuccess(authData);
     } catch (err: any) {
-      console.warn('Backend login fallback to local admin session', err);
-      // Fallback local auth if network is isolated
-      const fallbackAuth: AdminAuth = {
-        token: 'admin-local-token-' + Date.now(),
-        admin: {
-          id: 'ADMIN#PRIMARY',
-          name: 'Sabarish S',
-          email: DEFAULT_EMAIL,
-          role: 'Super Admin',
-        },
-      };
-      localStorage.setItem('prinkout_admin_token', fallbackAuth.token);
-      localStorage.setItem('prinkout_admin_auth', JSON.stringify(fallbackAuth));
-      onLoginSuccess(fallbackAuth);
+      console.error('Backend admin login failed:', err);
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Authentication service unreachable. Please ensure backend is running.';
+      setError(errMsg);
     } finally {
       setLoading(false);
     }
@@ -87,9 +83,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       setStep('otp');
       setInfoMessage(`Verification code sent to ${email.trim()}`);
     } catch (err: any) {
-      // If backend fails, still allow step 2 with default OTP
-      setStep('otp');
-      setInfoMessage(`Default OTP is ${DEFAULT_OTP}`);
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to dispatch OTP. Please check administrator email address.';
+      setError(errMsg);
     } finally {
       setLoading(false);
     }
@@ -108,10 +106,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       setError(null);
 
       const res = await api.verifyOtp(email.trim(), cleanOtp);
+      if (!res?.data?.token) {
+        throw new Error('Authentication failed: No valid session token returned');
+      }
+
       const authData: AdminAuth = {
-        token: res?.data?.token || 'admin-session-token-' + Date.now(),
-        refreshToken: res?.data?.refreshToken,
-        admin: res?.data?.admin || {
+        token: res.data.token,
+        refreshToken: res.data.refreshToken,
+        admin: res.data.admin || {
           id: 'ADMIN#PRIMARY',
           name: 'Sabarish S',
           email: email.trim(),
@@ -123,8 +125,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       localStorage.setItem('prinkout_admin_auth', JSON.stringify(authData));
       onLoginSuccess(authData);
     } catch (err: any) {
-      // If server returned error message
-      const msg = err.response?.data?.message || 'Invalid OTP code. Please enter 123456.';
+      const msg = err.response?.data?.message || err?.message || 'Invalid OTP code. Please enter valid verification code.';
       setError(msg);
     } finally {
       setLoading(false);
