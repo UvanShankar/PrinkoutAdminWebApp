@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { ServiceableLocation, ServiceabilityCheckResult } from '../types';
+import { resolveCityFromLocation, cleanCityName } from '../utils/locationUtils';
 
 export const ServiceLocationsScreen: React.FC = () => {
   const [locations, setLocations] = useState<ServiceableLocation[]>([]);
@@ -104,7 +105,8 @@ export const ServiceLocationsScreen: React.FC = () => {
     setEditingLocation(loc);
     setFormPincode(loc.pincode);
     setFormArea(loc.area || '');
-    setFormCity(loc.city || '');
+    const cleanC = cleanCityName(loc.city);
+    setFormCity(cleanC || resolveCityFromLocation(loc.pincode, loc.area) || '');
     setFormState(loc.state || '');
     setFormTier(loc.tier || 'Campus Hub');
     setFormActive(loc.active !== false);
@@ -125,10 +127,14 @@ export const ServiceLocationsScreen: React.FC = () => {
       setSaving(true);
       setFormError(null);
 
+      const resolvedCity = (formCity.trim() && formCity.trim().toLowerCase() !== 'general')
+        ? formCity.trim()
+        : (resolveCityFromLocation(cleanPin, formArea) || 'Tamil Nadu');
+
       const payload: ServiceableLocation = {
         pincode: cleanPin,
         area: formArea.trim() || `Zone ${cleanPin}`,
-        city: formCity.trim() || 'General',
+        city: resolvedCity,
         state: formState.trim() || 'Tamil Nadu',
         tier: formTier || 'Campus Hub',
         active: formActive,
@@ -195,7 +201,13 @@ export const ServiceLocationsScreen: React.FC = () => {
   });
 
   const activeCount = locations.filter((l) => l.active).length;
-  const distinctCities = Array.from(new Set(locations.map((l) => l.city)));
+  const distinctCities = Array.from(
+    new Set(
+      locations
+        .map((l) => (l.city && l.city.toLowerCase() !== 'general' ? l.city : resolveCityFromLocation(l.pincode, l.area)))
+        .filter(Boolean)
+    )
+  );
   const totalMerchants = locations.reduce((sum, l) => sum + (l.merchantsCount || 0), 0);
 
   return (
@@ -527,7 +539,7 @@ export const ServiceLocationsScreen: React.FC = () => {
                       {loc.notes && <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>{loc.notes}</div>}
                     </td>
                     <td style={{ padding: '14px 14px', color: '#475569' }}>
-                      <div>{loc.city}</div>
+                      <div>{loc.city && loc.city.toLowerCase() !== 'general' ? loc.city : resolveCityFromLocation(loc.pincode, loc.area) || 'Tamil Nadu'}</div>
                       <div style={{ fontSize: 11, color: '#94A3B8' }}>{loc.state}</div>
                     </td>
                     <td style={{ padding: '14px 14px' }}>
@@ -764,7 +776,14 @@ export const ServiceLocationsScreen: React.FC = () => {
                     type="text"
                     maxLength={6}
                     value={formPincode}
-                    onChange={(e) => setFormPincode(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) => {
+                      const pin = e.target.value.replace(/\D/g, '');
+                      setFormPincode(pin);
+                      if (pin.length === 6 && (!formCity || formCity.toLowerCase() === 'general')) {
+                        const autoCity = resolveCityFromLocation(pin, formArea);
+                        if (autoCity) setFormCity(autoCity);
+                      }
+                    }}
                     disabled={!!editingLocation}
                     placeholder="e.g. 600036"
                     required
