@@ -80,10 +80,10 @@ export const MerchantsScreen: React.FC = () => {
     return true;
   });
 
-  const totalMerchants = data?.totalMerchants || 0;
-  const verifiedCount = merchants.filter((m) => m.status === 'Verified').length;
-  const pendingCount = merchants.filter((m) => m.status === 'Pending').length;
-  const inactiveCount = merchants.filter((m) => m.status === 'Inactive').length;
+  const totalMerchants = data?.totalMerchants || merchants.length;
+  const verifiedCount = data?.activeMerchants ?? data?.merchantStatus?.active ?? merchants.filter((m) => m.status === 'Verified').length;
+  const pendingCount = data?.merchantStatus?.onboarding ?? merchants.filter((m) => m.status === 'Pending').length;
+  const inactiveCount = data?.merchantStatus?.inactive ?? merchants.filter((m) => m.status === 'Inactive').length;
 
   return (
     <div style={{ padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: 24 }}>

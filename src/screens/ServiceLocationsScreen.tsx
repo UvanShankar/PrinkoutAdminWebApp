@@ -91,8 +91,8 @@ export const ServiceLocationsScreen: React.FC = () => {
     setEditingLocation(null);
     setFormPincode('');
     setFormArea('');
-    setFormCity('Chennai');
-    setFormState('Tamil Nadu');
+    setFormCity('');
+    setFormState('');
     setFormTier('Campus Hub');
     setFormActive(true);
     setFormNotes('');
@@ -103,11 +103,11 @@ export const ServiceLocationsScreen: React.FC = () => {
   const handleOpenEditModal = (loc: ServiceableLocation) => {
     setEditingLocation(loc);
     setFormPincode(loc.pincode);
-    setFormArea(loc.area);
-    setFormCity(loc.city);
-    setFormState(loc.state);
+    setFormArea(loc.area || '');
+    setFormCity(loc.city || '');
+    setFormState(loc.state || '');
     setFormTier(loc.tier || 'Campus Hub');
-    setFormActive(loc.active);
+    setFormActive(loc.active !== false);
     setFormNotes(loc.notes || '');
     setFormError(null);
     setIsModalOpen(true);
@@ -120,14 +120,6 @@ export const ServiceLocationsScreen: React.FC = () => {
       setFormError('Please enter a valid 6-digit postal pincode');
       return;
     }
-    if (!formArea.trim()) {
-      setFormError('Please enter the area / neighborhood / campus name');
-      return;
-    }
-    if (!formCity.trim()) {
-      setFormError('Please enter the city');
-      return;
-    }
 
     try {
       setSaving(true);
@@ -135,12 +127,14 @@ export const ServiceLocationsScreen: React.FC = () => {
 
       const payload: ServiceableLocation = {
         pincode: cleanPin,
-        area: formArea.trim(),
-        city: formCity.trim(),
-        state: formState.trim(),
-        tier: formTier,
+        area: formArea.trim() || `Zone ${cleanPin}`,
+        city: formCity.trim() || 'General',
+        state: formState.trim() || 'Tamil Nadu',
+        tier: formTier || 'Campus Hub',
         active: formActive,
-        notes: formNotes.trim(),
+        notes: formNotes.trim() || undefined,
+        merchantsCount: editingLocation?.merchantsCount || 0,
+        ordersCount: editingLocation?.ordersCount || 0,
       };
 
       await api.saveServiceableLocation(payload);
@@ -164,7 +158,7 @@ export const ServiceLocationsScreen: React.FC = () => {
       setLocations((prev) =>
         prev.map((l) => (l.pincode === loc.pincode ? { ...l, active: !loc.active } : l))
       );
-      showToast(`Pincode ${loc.pincode} status changed to ${!loc.active ? 'Active' : 'Coming Soon'}.`);
+      showToast(`Pincode ${loc.pincode} service turned ${!loc.active ? 'ON (Active)' : 'OFF (Disabled / Coming Soon)'}.`);
       if (testPincode === loc.pincode) {
         handleRunTest(loc.pincode);
       }
@@ -290,42 +284,14 @@ export const ServiceLocationsScreen: React.FC = () => {
           gap: 16,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles size={18} color="#5000F6" />
-              <span>Live Pincode Coverage Tester & Preview</span>
-            </h3>
-            <p style={{ fontSize: 12, color: '#64748B', margin: '4px 0 0' }}>
-              Test any Indian postal pincode to see the exact real-time availability status students and print shops will experience.
-            </p>
-          </div>
-
-          {/* Quick Preset Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>Test Quick:</span>
-            {['600036', '641601', '600028', '110001', '560001'].map((pin) => (
-              <button
-                key={pin}
-                onClick={() => {
-                  setTestPincode(pin);
-                  handleRunTest(pin);
-                }}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 6,
-                  border: testPincode === pin ? '1px solid #5000F6' : '1px solid #E2E8F0',
-                  backgroundColor: testPincode === pin ? '#5000F6' : '#FFFFFF',
-                  color: testPincode === pin ? '#FFFFFF' : '#475569',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {pin}
-              </button>
-            ))}
-          </div>
+        <div>
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Sparkles size={18} color="#5000F6" />
+            <span>Live Pincode Coverage Tester & Preview</span>
+          </h3>
+          <p style={{ fontSize: 12, color: '#64748B', margin: '4px 0 0' }}>
+            Test any Indian postal pincode to see the exact real-time availability status students and print shops will experience.
+          </p>
         </div>
 
         {/* Input & Live Result Row */}
@@ -533,7 +499,7 @@ export const ServiceLocationsScreen: React.FC = () => {
                   <th style={{ padding: '10px 14px', textAlign: 'left' }}>Zone Tier</th>
                   <th style={{ padding: '10px 14px', textAlign: 'center' }}>Print Shops</th>
                   <th style={{ padding: '10px 14px', textAlign: 'center' }}>Live Orders</th>
-                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>Status</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'center' }}>Service (ON / OFF)</th>
                   <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
@@ -595,32 +561,67 @@ export const ServiceLocationsScreen: React.FC = () => {
                       {loc.ordersCount || 0}
                     </td>
                     <td style={{ padding: '14px 14px', textAlign: 'center' }}>
-                      <button
-                        onClick={() => handleToggleStatus(loc)}
-                        style={{
-                          padding: '4px 12px',
-                          borderRadius: 999,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          border: 'none',
-                          cursor: 'pointer',
-                          backgroundColor: loc.active ? '#DCFCE7' : '#FEF3C7',
-                          color: loc.active ? '#15803D' : '#92400E',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <span
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+                        {/* Interactive Toggle Switch */}
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={loc.active}
+                          onClick={() => handleToggleStatus(loc)}
+                          title={loc.active ? `Click to turn OFF (disable ${loc.pincode})` : `Click to turn ON (enable ${loc.pincode})`}
                           style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            backgroundColor: loc.active ? '#16A34A' : '#D97706',
+                            width: 44,
+                            height: 24,
+                            borderRadius: 12,
+                            backgroundColor: loc.active ? '#10B981' : '#CBD5E1',
+                            border: 'none',
+                            cursor: 'pointer',
+                            position: 'relative',
+                            padding: 2,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            transition: 'background-color 0.2s ease',
+                            outline: 'none',
+                            boxShadow: loc.active ? '0 1px 4px rgba(16, 185, 129, 0.35)' : 'none',
                           }}
-                        />
-                        <span>{loc.active ? 'Active' : 'Coming Soon'}</span>
-                      </button>
+                        >
+                          <span
+                            style={{
+                              width: 20,
+                              height: 20,
+                              borderRadius: 10,
+                              backgroundColor: '#FFFFFF',
+                              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.25)',
+                              transform: loc.active ? 'translateX(20px)' : 'translateX(0px)',
+                              transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                              display: 'block',
+                            }}
+                          />
+                        </button>
+
+                        {/* Explicit ON / OFF Badge Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(loc)}
+                          title={loc.active ? 'Turn OFF' : 'Turn ON'}
+                          style={{
+                            padding: '3px 10px',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 800,
+                            letterSpacing: '0.04em',
+                            border: loc.active ? '1px solid #A7F3D0' : '1px solid #E2E8F0',
+                            backgroundColor: loc.active ? '#ECFDF5' : '#F1F5F9',
+                            color: loc.active ? '#059669' : '#64748B',
+                            cursor: 'pointer',
+                            minWidth: 42,
+                            textAlign: 'center',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          {loc.active ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
                     </td>
                     <td style={{ padding: '14px 14px', textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: 6 }}>
@@ -720,7 +721,7 @@ export const ServiceLocationsScreen: React.FC = () => {
                     {editingLocation ? 'Edit Serviceable Pincode' : 'Add Serviceable Pincode'}
                   </h3>
                   <p style={{ fontSize: 11, color: '#64748B', margin: '2px 0 0' }}>
-                    Control student ordering and print merchant operations
+                    Only 6-digit Pincode is required. Remaining fields are optional metadata.
                   </p>
                 </div>
               </div>
@@ -757,7 +758,7 @@ export const ServiceLocationsScreen: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: 14 }}>
                 <div>
                   <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
-                    Pincode *
+                    Pincode * <span style={{ fontSize: 11, fontWeight: 400, color: '#5000F6' }}>(Required)</span>
                   </label>
                   <input
                     type="text"
@@ -782,15 +783,14 @@ export const ServiceLocationsScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
-                    Area / Campus / Hub *
+                  <label style={{ fontSize: 12, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 6 }}>
+                    Area / Campus / Hub <span style={{ fontSize: 11, fontWeight: 400, color: '#94A3B8' }}>(Optional)</span>
                   </label>
                   <input
                     type="text"
                     value={formArea}
                     onChange={(e) => setFormArea(e.target.value)}
-                    placeholder="e.g. IIT Madras Campus / Adyar"
-                    required
+                    placeholder="e.g. IIT Madras Campus / Adyar (Optional)"
                     style={{
                       width: '100%',
                       padding: '9px 12px',
@@ -806,15 +806,14 @@ export const ServiceLocationsScreen: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
-                    City *
+                  <label style={{ fontSize: 12, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 6 }}>
+                    City <span style={{ fontSize: 11, fontWeight: 400, color: '#94A3B8' }}>(Optional)</span>
                   </label>
                   <input
                     type="text"
                     value={formCity}
                     onChange={(e) => setFormCity(e.target.value)}
-                    placeholder="e.g. Chennai"
-                    required
+                    placeholder="e.g. Chennai (Optional)"
                     style={{
                       width: '100%',
                       padding: '9px 12px',
@@ -828,15 +827,14 @@ export const ServiceLocationsScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
-                    State *
+                  <label style={{ fontSize: 12, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 6 }}>
+                    State <span style={{ fontSize: 11, fontWeight: 400, color: '#94A3B8' }}>(Optional)</span>
                   </label>
                   <input
                     type="text"
                     value={formState}
                     onChange={(e) => setFormState(e.target.value)}
-                    placeholder="e.g. Tamil Nadu"
-                    required
+                    placeholder="e.g. Tamil Nadu (Optional)"
                     style={{
                       width: '100%',
                       padding: '9px 12px',
@@ -852,8 +850,8 @@ export const ServiceLocationsScreen: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
-                    Zone Classification Tier
+                  <label style={{ fontSize: 12, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 6 }}>
+                    Zone Classification Tier <span style={{ fontSize: 11, fontWeight: 400, color: '#94A3B8' }}>(Optional)</span>
                   </label>
                   <select
                     value={formTier}

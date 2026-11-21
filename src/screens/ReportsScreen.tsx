@@ -523,6 +523,88 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Recent Orders in Reports */}
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+              <h4 style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', margin: 0 }}>
+                Recent Print Orders Activity
+              </h4>
+              <span style={{ fontSize: 12, color: '#64748B' }}>
+                Showing latest print transactions from DynamoDB
+              </span>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>
+                  <th style={{ padding: '8px 12px', textAlign: 'left' }}>Order ID</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'left' }}>Customer</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'left' }}>Service</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'center' }}>Status</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'right' }}>Amount (₹)</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'right' }}>Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.recentOrders && orders.recentOrders.length > 0 ? (
+                  orders.recentOrders.map((ro, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <td style={{ padding: '12px 12px', fontWeight: 700, color: '#5000F6', fontFamily: 'monospace' }}>
+                        {ro.orderId}
+                      </td>
+                      <td style={{ padding: '12px 12px', fontWeight: 600, color: '#0F172A' }}>
+                        {ro.customerName}
+                      </td>
+                      <td style={{ padding: '12px 12px', color: '#475569' }}>
+                        {ro.service}
+                      </td>
+                      <td style={{ padding: '12px 12px', textAlign: 'center' }}>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            textTransform: 'capitalize',
+                            backgroundColor:
+                              ro.status === 'completed'
+                                ? '#ECFDF5'
+                                : ro.status === 'printing'
+                                ? '#EFF6FF'
+                                : ro.status === 'cancelled'
+                                ? '#FEF2F2'
+                                : '#FEF3C7',
+                            color:
+                              ro.status === 'completed'
+                                ? '#059669'
+                                : ro.status === 'printing'
+                                ? '#2563EB'
+                                : ro.status === 'cancelled'
+                                ? '#DC2626'
+                                : '#D97706',
+                          }}
+                        >
+                          {ro.status}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 12px', textAlign: 'right', fontWeight: 700, color: '#0F172A' }}>
+                        ₹{ro.value}
+                      </td>
+                      <td style={{ padding: '12px 12px', textAlign: 'right', color: '#64748B', fontSize: 12 }}>
+                        {ro.time}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#94A3B8' }}>
+                      No recent orders recorded.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

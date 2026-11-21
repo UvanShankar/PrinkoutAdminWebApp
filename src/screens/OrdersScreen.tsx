@@ -42,23 +42,59 @@ export const OrdersScreen: React.FC = () => {
   }, []);
 
   const filteredOrders = orders.filter((o) => {
+    const term = (search || '').toLowerCase().trim();
+    const orderId = (o.orderId || '').toLowerCase();
+    const customerName = (o.customerName || '').toLowerCase();
+    const customerMobile = (o.customerMobile || '').toLowerCase();
+    const shopName = (o.shopName || '').toLowerCase();
+    const serviceType = (o.serviceType || '').toLowerCase();
+
     const matchesSearch =
-      o.orderId.toLowerCase().includes(search.toLowerCase()) ||
-      o.customerName.toLowerCase().includes(search.toLowerCase()) ||
-      o.customerMobile.includes(search) ||
-      o.shopName.toLowerCase().includes(search.toLowerCase());
+      !term ||
+      orderId.includes(term) ||
+      customerName.includes(term) ||
+      customerMobile.includes(term) ||
+      shopName.includes(term) ||
+      serviceType.includes(term);
 
     if (!matchesSearch) return false;
     if (statusFilter === 'all') return true;
-    return o.status.toLowerCase() === statusFilter.toLowerCase();
+
+    const s = (o.status || '').toLowerCase();
+    if (statusFilter === 'pending') {
+      return s === 'received' || s === 'pending' || s === 'placed';
+    }
+    if (statusFilter === 'printing') {
+      return s === 'printing' || s === 'in_progress';
+    }
+    if (statusFilter === 'ready') {
+      return s === 'ready_for_pickup' || s === 'ready';
+    }
+    if (statusFilter === 'completed') {
+      return s === 'completed' || s === 'delivered';
+    }
+    if (statusFilter === 'cancelled') {
+      return s === 'cancelled' || s === 'rejected';
+    }
+    return s === statusFilter.toLowerCase();
   });
 
   const getStatusColor = (st: string) => {
-    const s = st.toLowerCase();
+    const s = (st || '').toLowerCase();
     if (s === 'completed' || s === 'delivered') return { bg: '#ECFDF5', text: '#059669' };
-    if (s === 'printing' || s === 'ready' || s === 'in_progress' || s === 'accepted') return { bg: '#EFF6FF', text: '#2563EB' };
+    if (s === 'printing' || s === 'ready' || s === 'ready_for_pickup' || s === 'in_progress' || s === 'accepted') return { bg: '#EFF6FF', text: '#2563EB' };
     if (s === 'cancelled' || s === 'rejected') return { bg: '#FEF2F2', text: '#DC2626' };
     return { bg: '#FEF3C7', text: '#D97706' };
+  };
+
+  const getCountByStatus = (status: string) => {
+    if (status === 'all') return orders.length;
+    if (status === 'pending') return orders.filter(o => ['received', 'pending', 'placed'].includes((o.status || '').toLowerCase())).length;
+    if (status === 'printing') return orders.filter(o => ['printing', 'in_progress'].includes((o.status || '').toLowerCase())).length;
+    if (status === 'ready') return orders.filter(o => ['ready_for_pickup', 'ready'].includes((o.status || '').toLowerCase())).length;
+    if (status === 'completed') return orders.filter(o => ['completed', 'delivered'].includes((o.status || '').toLowerCase())).length;
+    if (status === 'cancelled') return orders.filter(o => ['cancelled', 'rejected'].includes((o.status || '').toLowerCase())).length;
+    return 0;
   };
 
   return (
@@ -66,12 +102,14 @@ export const OrdersScreen: React.FC = () => {
       {/* Top Filter and Search Bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         {/* Status Chips */}
-        <div style={{ display: 'flex', backgroundColor: '#F1F5F9', padding: 3, borderRadius: 8, gap: 4 }}>
+        <div style={{ display: 'flex', backgroundColor: '#F1F5F9', padding: 3, borderRadius: 8, gap: 4, flexWrap: 'wrap' }}>
           {[
-            { id: 'all', label: `All Orders (${orders.length})` },
-            { id: 'pending', label: 'Pending' },
-            { id: 'printing', label: 'Printing' },
-            { id: 'completed', label: 'Completed' },
+            { id: 'all', label: `All Orders (${getCountByStatus('all')})` },
+            { id: 'pending', label: `Received / Pending (${getCountByStatus('pending')})` },
+            { id: 'printing', label: `Printing (${getCountByStatus('printing')})` },
+            { id: 'ready', label: `Ready for Pickup (${getCountByStatus('ready')})` },
+            { id: 'completed', label: `Completed (${getCountByStatus('completed')})` },
+            { id: 'cancelled', label: `Cancelled (${getCountByStatus('cancelled')})` },
           ].map((tab) => (
             <button
               key={tab.id}

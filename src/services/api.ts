@@ -11,10 +11,15 @@ import {
   PricingConfig,
 } from '../types';
 
-const API_BASE_URL =
-  (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_BASE_URL)
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const API_BASE_URL = isLocalhost
+  ? '/api/v1'
+  : (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_BASE_URL)
     ? `${(import.meta as any).env.VITE_API_BASE_URL}/api/v1`
-    : 'http://localhost:5000/api/v1';
+    : '/api/v1';
 
 const client = axios.create({
   baseURL: API_BASE_URL,

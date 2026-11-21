@@ -21,7 +21,7 @@ export default function App() {
     }
   });
 
-  const [activeScreen, setActiveScreen] = useState<string>('reports');
+  const [activeScreen, setActiveScreen] = useState<string>('dashboard');
   const [reportSubtab, setReportSubtab] = useState<string>('overview');
   const [pricingSubtab, setPricingSubtab] = useState<string>('rules');
 

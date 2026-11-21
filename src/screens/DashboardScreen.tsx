@@ -72,7 +72,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
 
         <div style={{ display: 'flex', gap: 10 }}>
           <button
-            onClick={() => onNavigate('reports', 'revenue')}
+            onClick={() => onNavigate('orders')}
             style={{
               padding: '10px 18px',
               borderRadius: 8,
@@ -86,6 +86,25 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
               alignItems: 'center',
               gap: 6,
               boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+            }}
+          >
+            <ShoppingBag size={14} />
+            <span>Live Orders Feed</span>
+          </button>
+          <button
+            onClick={() => onNavigate('reports', 'revenue')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: 8,
+              backgroundColor: 'rgba(255,255,255,0.15)',
+              color: '#FFFFFF',
+              fontWeight: 700,
+              fontSize: 13,
+              border: '1px solid rgba(255,255,255,0.25)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
             }}
           >
             <span>Revenue Report</span>
@@ -109,7 +128,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           </div>
         </div>
 
-        <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
+        <div
+          onClick={() => onNavigate('orders')}
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderRadius: 12,
+            padding: '18px 20px',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#3B82F6')}
+          onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#E2E8F0')}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Total Print Orders</span>
             <ShoppingBag size={16} color="#3B82F6" />
@@ -118,20 +149,32 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
             {loading ? '...' : (data?.totalOrders || 0).toLocaleString()}
           </div>
           <div style={{ fontSize: 11, color: '#3B82F6', marginTop: 4, fontWeight: 600 }}>
-            All-time processed
+            Click to view all live orders →
           </div>
         </div>
 
-        <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '18px 20px' }}>
+        <div
+          onClick={() => onNavigate('merchants')}
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderRadius: 12,
+            padding: '18px 20px',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#10B981')}
+          onMouseLeave={(e) => (e.currentTarget.style.borderColor = '#E2E8F0')}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Verified Print Shops</span>
             <Store size={16} color="#10B981" />
           </div>
           <div style={{ fontSize: 28, fontWeight: 800, color: '#0F172A', marginTop: 6 }}>
-            {loading ? '...' : data?.activeMerchants || 0}
+            {loading ? '...' : (data?.activeMerchants ?? 0)}
           </div>
           <div style={{ fontSize: 11, color: '#10B981', marginTop: 4, fontWeight: 600 }}>
-            Active on network
+            {data?.activeMerchants ? `${data.activeMerchants} active on network →` : 'Manage print shops →'}
           </div>
         </div>
 
