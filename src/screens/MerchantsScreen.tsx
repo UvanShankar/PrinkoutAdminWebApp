@@ -640,9 +640,19 @@ export const MerchantsScreen: React.FC = () => {
         width={680}
       >
         {selectedMerchant && (() => {
-          const docsList = Array.isArray(selectedMerchant.documents) ? selectedMerchant.documents : [];
-          const photosList = Array.isArray(selectedMerchant.photos) ? selectedMerchant.photos : [];
-          const commentsList = Array.isArray(selectedMerchant.adminComments) ? selectedMerchant.adminComments : [];
+          const parseArray = (val: any) => {
+            if (Array.isArray(val)) return val;
+            if (typeof val === 'string') {
+              try {
+                const parsed = JSON.parse(val);
+                if (Array.isArray(parsed)) return parsed;
+              } catch {}
+            }
+            return [];
+          };
+          const docsList = parseArray(selectedMerchant.documents);
+          const photosList = parseArray(selectedMerchant.photos);
+          const commentsList = parseArray(selectedMerchant.adminComments);
           const servicesList = Array.isArray(selectedMerchant.services) && selectedMerchant.services.length > 0
             ? selectedMerchant.services
             : (Array.isArray(selectedMerchant.servicesOffered) && selectedMerchant.servicesOffered.length > 0
