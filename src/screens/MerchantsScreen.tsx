@@ -43,6 +43,14 @@ export const MerchantsScreen: React.FC = () => {
   const [newCommentText, setNewCommentText] = useState('');
   const [isSendingComment, setIsSendingComment] = useState(false);
   const [previewMedia, setPreviewMedia] = useState<{ url: string; name: string; type?: string } | null>(null);
+
+  const resolveDocUrl = (url?: string) => {
+    if (!url) return '';
+    if (url.includes('.s3.') && url.includes('amazonaws.com')) {
+      return `http://localhost:5000/api/v1/files/document-preview?url=${encodeURIComponent(url)}`;
+    }
+    return url;
+  };
   const [isUpdating, setIsUpdating] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
@@ -1039,7 +1047,7 @@ export const MerchantsScreen: React.FC = () => {
                                   {url && (
                                     <button
                                       type="button"
-                                      onClick={() => setPreviewMedia({ url, name, type })}
+                                      onClick={() => setPreviewMedia({ url: resolveDocUrl(url), name, type })}
                                       style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1058,9 +1066,9 @@ export const MerchantsScreen: React.FC = () => {
                                       <span>Preview</span>
                                     </button>
                                   )}
-                                  {url && url.startsWith('http') && (
+                                  {url && (
                                     <a
-                                      href={url}
+                                      href={resolveDocUrl(url)}
                                       target="_blank"
                                       rel="noreferrer"
                                       style={{
@@ -1115,7 +1123,7 @@ export const MerchantsScreen: React.FC = () => {
                             return (
                               <div
                                 key={idx}
-                                onClick={() => setPreviewMedia({ url, name, type: 'Storefront Photo' })}
+                                onClick={() => setPreviewMedia({ url: resolveDocUrl(url), name, type: 'Storefront Photo' })}
                                 style={{
                                   backgroundColor: '#FFFFFF',
                                   border: '1px solid #E2E8F0',
@@ -1135,7 +1143,7 @@ export const MerchantsScreen: React.FC = () => {
                               >
                                 <div style={{ height: 130, backgroundColor: '#0F172A', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   <img
-                                    src={url}
+                                    src={resolveDocUrl(url)}
                                     alt={name}
                                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                     onError={(e) => {
@@ -1617,24 +1625,49 @@ export const MerchantsScreen: React.FC = () => {
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewMedia(null)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#64748B',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-              >
-                <X size={16} />
-                <span>Close</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {previewMedia.url && (
+                  <a
+                    href={resolveDocUrl(previewMedia.url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#5000F6',
+                      textDecoration: 'none',
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      backgroundColor: '#F5F3FF',
+                      border: '1px solid #DDD6FE',
+                    }}
+                  >
+                    <ExternalLink size={12} />
+                    <span>Open in New Tab</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewMedia(null)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#64748B',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <X size={16} />
+                  <span>Close</span>
+                </button>
+              </div>
             </div>
             <div
               style={{
@@ -1647,33 +1680,45 @@ export const MerchantsScreen: React.FC = () => {
                 minHeight: 340,
               }}
             >
-              {previewMedia.url.startsWith('data:image') ||
-              previewMedia.url.includes('.png') ||
-              previewMedia.url.includes('.jpg') ||
-              previewMedia.url.includes('.jpeg') ||
-              previewMedia.url.includes('images') ||
-              previewMedia.type === 'Storefront Photo' ? (
-                <img
-                  src={previewMedia.url}
-                  alt={previewMedia.name}
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: '72vh',
-                    objectFit: 'contain',
-                    borderRadius: 8,
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
-                  }}
-                  onError={(e) => {
-                    (e.currentTarget as any).src = 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=800&q=80';
-                  }}
-                />
-              ) : (
-                <iframe
-                  src={previewMedia.url}
-                  title={previewMedia.name}
-                  style={{ width: '100%', height: '70vh', border: 'none', borderRadius: 8, backgroundColor: '#FFFFFF' }}
-                />
-              )}
+              {(() => {
+                const finalUrl = resolveDocUrl(previewMedia.url);
+                const isPdf = previewMedia.url.includes('.pdf') || previewMedia.name?.toLowerCase().endsWith('.pdf');
+                const isImg = !isPdf && (
+                  previewMedia.url.startsWith('data:image') ||
+                  previewMedia.url.includes('.png') ||
+                  previewMedia.url.includes('.jpg') ||
+                  previewMedia.url.includes('.jpeg') ||
+                  previewMedia.url.includes('.webp') ||
+                  previewMedia.type === 'Storefront Photo'
+                );
+
+                if (isImg) {
+                  return (
+                    <img
+                      src={finalUrl}
+                      alt={previewMedia.name}
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '72vh',
+                        objectFit: 'contain',
+                        borderRadius: 8,
+                        boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                      }}
+                      onError={(e) => {
+                        (e.currentTarget as any).src = 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=800&q=80';
+                      }}
+                    />
+                  );
+                }
+
+                return (
+                  <iframe
+                    src={finalUrl}
+                    title={previewMedia.name}
+                    style={{ width: '100%', height: '70vh', border: 'none', borderRadius: 8, backgroundColor: '#FFFFFF' }}
+                  />
+                );
+              })()}
             </div>
           </div>
         </div>
