@@ -108,19 +108,70 @@ export interface OrdersAnalytics {
   }[];
 }
 
+export interface AdminComment {
+  id: string;
+  text: string;
+  author: string;
+  createdAt: string;
+  statusChange?: string;
+}
+
+export interface MerchantDocItem {
+  id: string;
+  name: string;
+  type?: string;
+  url: string;
+  uploadedAt?: string;
+}
+
+export interface MerchantPhotoItem {
+  id: string;
+  name?: string;
+  url: string;
+  uploadedAt?: string;
+}
+
 export interface MerchantItem {
   rank: number;
   shopId: string;
   name: string;
   ownerName: string;
   mobile: string;
+  email?: string;
+  address?: string;
+  area?: string;
+  city?: string;
+  pincode?: string;
+  description?: string;
   location: string;
   orders: number;
   orderValue: number;
   commission: number;
-  status: 'Verified' | 'Pending' | 'Inactive';
+  status: 'Verified' | 'Pending' | 'Inactive' | string;
+  verificationStatus?: string;
   joinedOn: string;
   lastActive: string;
+
+  // Rich merchant portal details:
+  businessType?: string;
+  gstNumber?: string;
+  shopLicenseNo?: string;
+  upiId?: string;
+  openingTime?: string;
+  closingTime?: string;
+  workingDays?: string[];
+  documents?: MerchantDocItem[];
+  photos?: (string | MerchantPhotoItem)[];
+  services?: string[];
+  servicesOffered?: string[];
+  pricingCombinations?: any[];
+  standardPrintsPricing?: any;
+  bwPrice?: number;
+  colorPrice?: number;
+  isVerified?: boolean;
+  isSetupCompleted?: boolean;
+  verificationSubmittedAt?: string;
+  adminComments?: AdminComment[];
 }
 
 export interface MerchantsAnalytics {

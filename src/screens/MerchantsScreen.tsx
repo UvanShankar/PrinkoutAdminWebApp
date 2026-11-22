@@ -15,6 +15,18 @@ import {
   ExternalLink,
   ShieldCheck,
   Building,
+  FileText,
+  Image as ImageIcon,
+  MessageSquare,
+  Send,
+  AlertTriangle,
+  Eye,
+  Tag,
+  Check,
+  AlertCircle,
+  X,
+  CreditCard,
+  Layers,
 } from 'lucide-react';
 import api from '../services/api';
 import { MerchantsAnalytics, MerchantItem } from '../types';
@@ -27,6 +39,10 @@ export const MerchantsScreen: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'verified' | 'pending' | 'inactive'>('all');
   const [locationFilter, setLocationFilter] = useState<string>('all');
   const [selectedMerchant, setSelectedMerchant] = useState<MerchantItem | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'details' | 'documents' | 'services' | 'comments'>('details');
+  const [newCommentText, setNewCommentText] = useState('');
+  const [isSendingComment, setIsSendingComment] = useState(false);
+  const [previewMedia, setPreviewMedia] = useState<{ url: string; name: string; type?: string } | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
@@ -46,6 +62,20 @@ export const MerchantsScreen: React.FC = () => {
     fetchData();
   }, []);
 
+  const handleSelectMerchant = async (shop: MerchantItem) => {
+    setSelectedMerchant(shop);
+    // If merchant is pending verification, open documents tab by default for quicker review
+    setDrawerTab(shop.status === 'Pending' ? 'documents' : 'details');
+    try {
+      const fresh = await api.getMerchantDetails(shop.shopId);
+      if (fresh) {
+        setSelectedMerchant((prev) => (prev?.shopId === shop.shopId ? { ...prev, ...fresh } : prev));
+      }
+    } catch (e) {
+      // keep shop from list
+    }
+  };
+
   const handleUpdateStatus = async (shopId: string, newStatus: string) => {
     try {
       setIsUpdating(true);
@@ -53,15 +83,57 @@ export const MerchantsScreen: React.FC = () => {
       setActionMessage(`Shop status successfully updated to ${newStatus}.`);
       await fetchData();
       if (selectedMerchant && selectedMerchant.shopId === shopId) {
-        setSelectedMerchant({
-          ...selectedMerchant,
-          status: newStatus === 'approved' ? 'Verified' : 'Inactive',
-        });
+        setSelectedMerchant((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: newStatus === 'approved' ? 'Verified' : 'Inactive',
+                verificationStatus: newStatus,
+                isVerified: newStatus === 'approved',
+              }
+            : null
+        );
       }
     } catch (err) {
       alert('Failed to update shop status');
     } finally {
       setIsUpdating(false);
+    }
+  };
+
+  const handleSendComment = async (statusChange?: string) => {
+    if (!selectedMerchant || !newCommentText.trim()) return;
+    try {
+      setIsSendingComment(true);
+      const res = await api.addMerchantComment(
+        selectedMerchant.shopId,
+        newCommentText.trim(),
+        statusChange
+      );
+      setNewCommentText('');
+      setActionMessage('Comment successfully sent to merchant.');
+      if (res?.comments) {
+        setSelectedMerchant((prev) =>
+          prev
+            ? {
+                ...prev,
+                adminComments: res.comments,
+                status:
+                  statusChange === 'approved'
+                    ? 'Verified'
+                    : statusChange === 'action_required'
+                    ? 'Action Required'
+                    : prev.status,
+                verificationStatus: statusChange || prev.verificationStatus,
+              }
+            : null
+        );
+      }
+      await fetchData();
+    } catch (err) {
+      alert('Failed to send comment to merchant');
+    } finally {
+      setIsSendingComment(false);
     }
   };
 
@@ -452,7 +524,7 @@ export const MerchantsScreen: React.FC = () => {
                 return (
                   <tr
                     key={shop.shopId}
-                    onClick={() => setSelectedMerchant(shop)}
+                    onClick={() => handleSelectMerchant(shop)}
                     style={{
                       borderBottom: '1px solid #F1F5F9',
                       cursor: 'pointer',
@@ -515,12 +587,16 @@ export const MerchantsScreen: React.FC = () => {
                               ? '#ECFDF5'
                               : shop.status === 'Pending'
                               ? '#FEF3C7'
+                              : shop.status === 'Action Required'
+                              ? '#EFF6FF'
                               : '#F1F5F9',
                           color:
                             shop.status === 'Verified'
                               ? '#059669'
                               : shop.status === 'Pending'
                               ? '#D97706'
+                              : shop.status === 'Action Required'
+                              ? '#2563EB'
                               : '#64748B',
                         }}
                       >
@@ -531,7 +607,7 @@ export const MerchantsScreen: React.FC = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedMerchant(shop);
+                          handleSelectMerchant(shop);
                         }}
                         style={{
                           padding: '5px 12px',
@@ -544,7 +620,7 @@ export const MerchantsScreen: React.FC = () => {
                           cursor: 'pointer',
                         }}
                       >
-                        Manage
+                        Review & Manage
                       </button>
                     </td>
                   </tr>
@@ -555,192 +631,1011 @@ export const MerchantsScreen: React.FC = () => {
         </table>
       </div>
 
-      {/* Merchant Detail Drawer */}
+      {/* Merchant Detail & Verification Review Drawer */}
       <Drawer
         isOpen={!!selectedMerchant}
         onClose={() => setSelectedMerchant(null)}
         title={selectedMerchant?.name || 'Shop Details'}
-        subtitle={`ID: ${selectedMerchant?.shopId}`}
+        subtitle={`ID: ${selectedMerchant?.shopId} • Mobile: ${selectedMerchant?.mobile}`}
+        width={680}
       >
-        {selectedMerchant && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-            {/* Header info */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {selectedMerchant && (() => {
+          const docsList = Array.isArray(selectedMerchant.documents) ? selectedMerchant.documents : [];
+          const photosList = Array.isArray(selectedMerchant.photos) ? selectedMerchant.photos : [];
+          const commentsList = Array.isArray(selectedMerchant.adminComments) ? selectedMerchant.adminComments : [];
+          const servicesList = Array.isArray(selectedMerchant.services) && selectedMerchant.services.length > 0
+            ? selectedMerchant.services
+            : (Array.isArray(selectedMerchant.servicesOffered) && selectedMerchant.servicesOffered.length > 0
+            ? selectedMerchant.servicesOffered
+            : ['Standard Prints']);
+          const workingDaysList = Array.isArray(selectedMerchant.workingDays) && selectedMerchant.workingDays.length > 0
+            ? selectedMerchant.workingDays
+            : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 0 }}>
+              {/* Top Merchant Summary Banner */}
               <div
                 style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 12,
-                  backgroundColor: '#5000F6',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: 18,
+                  padding: '16px 20px',
+                  backgroundColor: '#F8FAFC',
+                  borderBottom: '1px solid #E2E8F0',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
+                  justifyContent: 'space-between',
+                  gap: 16,
                 }}
               >
-                {selectedMerchant.name
-                  .split(' ')
-                  .map((p) => p[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
-              <div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: '#0F172A' }}>
-                  {selectedMerchant.name}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div
+                    style={{
+                      width: 46,
+                      height: 46,
+                      borderRadius: 12,
+                      backgroundColor: '#5000F6',
+                      color: '#FFFFFF',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {selectedMerchant.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#0F172A' }}>
+                      {selectedMerchant.name}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748B', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                      <Building size={12} />
+                      <span>{selectedMerchant.ownerName}</span>
+                      <span>•</span>
+                      <Phone size={12} />
+                      <span>{selectedMerchant.mobile}</span>
+                    </div>
+                  </div>
                 </div>
-                <div style={{ fontSize: 13, color: '#64748B', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                  <Building size={12} />
-                  <span>{selectedMerchant.ownerName}</span>
+
+                <div style={{ textAlign: 'right' }}>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      backgroundColor:
+                        selectedMerchant.status === 'Verified'
+                          ? '#ECFDF5'
+                          : selectedMerchant.status === 'Pending'
+                          ? '#FEF3C7'
+                          : selectedMerchant.status === 'Action Required'
+                          ? '#EFF6FF'
+                          : '#F1F5F9',
+                      color:
+                        selectedMerchant.status === 'Verified'
+                          ? '#059669'
+                          : selectedMerchant.status === 'Pending'
+                          ? '#D97706'
+                          : selectedMerchant.status === 'Action Required'
+                          ? '#2563EB'
+                          : '#64748B',
+                    }}
+                  >
+                    {selectedMerchant.status}
+                  </span>
+                  <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 3 }}>
+                    Joined: {selectedMerchant.joinedOn}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Financial Performance */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div style={{ padding: 14, backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>Lifetime GMV</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#0F172A', marginTop: 4 }}>
-                  ₹{selectedMerchant.orderValue.toLocaleString()}
-                </div>
-              </div>
-              <div style={{ padding: 14, backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>Commission (10%)</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#5000F6', marginTop: 4 }}>
-                  ₹{selectedMerchant.commission.toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            {/* Shop Details */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#64748B' }}>Contact Mobile:</span>
-                <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.mobile}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#64748B' }}>Address / City:</span>
-                <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.location}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#64748B' }}>Total Fulfilled Orders:</span>
-                <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.orders}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#64748B' }}>Partner Since:</span>
-                <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.joinedOn}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#64748B' }}>Verification Status:</span>
-                <span
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    backgroundColor:
-                      selectedMerchant.status === 'Verified'
-                        ? '#ECFDF5'
-                        : selectedMerchant.status === 'Pending'
-                        ? '#FEF3C7'
-                        : '#F1F5F9',
-                    color:
-                      selectedMerchant.status === 'Verified'
-                        ? '#059669'
-                        : selectedMerchant.status === 'Pending'
-                        ? '#D97706'
-                        : '#64748B',
-                  }}
-                >
-                  {selectedMerchant.status}
-                </span>
-              </div>
-            </div>
-
-            {/* KYC & Verification Controls */}
-            <div style={{ paddingTop: 16, borderTop: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                KYC & Operational Controls
-              </div>
-
-              {selectedMerchant.status !== 'Verified' && (
-                <button
-                  disabled={isUpdating}
-                  onClick={() => handleUpdateStatus(selectedMerchant.shopId, 'approved')}
-                  style={{
-                    padding: '10px 16px',
-                    borderRadius: 8,
-                    border: 'none',
-                    backgroundColor: '#10B981',
-                    color: '#FFFFFF',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: isUpdating ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    boxShadow: '0 2px 8px rgba(16,185,129,0.25)',
-                  }}
-                >
-                  <CheckCircle2 size={16} />
-                  <span>Approve & Verify Print Shop</span>
-                </button>
-              )}
-
-              {selectedMerchant.status !== 'Inactive' && (
-                <button
-                  disabled={isUpdating}
-                  onClick={() => handleUpdateStatus(selectedMerchant.shopId, 'rejected')}
-                  style={{
-                    padding: '10px 16px',
-                    borderRadius: 8,
-                    border: '1px solid #EF4444',
-                    backgroundColor: '#FEF2F2',
-                    color: '#DC2626',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: isUpdating ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <Ban size={16} />
-                  <span>Suspend / Deactivate Shop</span>
-                </button>
-              )}
-
-              <a
-                href={`https://merchant.prinkout.com`}
-                target="_blank"
-                rel="noreferrer"
+              {/* 4 Navigation Tabs */}
+              <div
                 style={{
-                  padding: '10px 16px',
-                  borderRadius: 8,
-                  border: '1px solid #E2E8F0',
-                  backgroundColor: '#FFFFFF',
-                  color: '#0F172A',
-                  fontWeight: 600,
-                  fontSize: 13,
-                  cursor: 'pointer',
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  textDecoration: 'none',
+                  borderBottom: '1px solid #E2E8F0',
+                  backgroundColor: '#FFFFFF',
+                  padding: '0 16px',
                 }}
               >
-                <span>View Merchant Hub Portal</span>
-                <ExternalLink size={14} color="#64748B" />
-              </a>
+                {[
+                  { id: 'details', label: 'Shop & Business' },
+                  { id: 'documents', label: `Documents & Photos (${docsList.length + photosList.length})` },
+                  { id: 'services', label: 'Services & Pricing' },
+                  { id: 'comments', label: `Doubts & Comments (${commentsList.length})` },
+                ].map((tab) => {
+                  const isActive = drawerTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setDrawerTab(tab.id as any)}
+                      style={{
+                        padding: '12px 14px',
+                        fontSize: 12.5,
+                        fontWeight: isActive ? 700 : 500,
+                        color: isActive ? '#5000F6' : '#64748B',
+                        border: 'none',
+                        borderBottom: isActive ? '2px solid #5000F6' : '2px solid transparent',
+                        backgroundColor: 'transparent',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tab Contents (Scrollable Area) */}
+              <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {/* TAB 1: SHOP & BUSINESS DETAILS */}
+                {drawerTab === 'details' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Basic Info Card */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Store size={15} color="#5000F6" />
+                        <span>Basic Store Information</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12.5 }}>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Shop Name:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.name}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Owner Name:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.ownerName}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Contact Mobile:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.mobile}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Email Address:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.email || 'Not provided'}</span>
+                        </div>
+                        <div style={{ gridColumn: 'span 2' }}>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Description:</span>
+                          <span style={{ color: '#334155' }}>{selectedMerchant.description || 'No description provided by merchant.'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Location Card */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <MapPin size={15} color="#10B981" />
+                        <span>Address & Location</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12.5 }}>
+                        <div style={{ gridColumn: 'span 2' }}>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Full Address:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.address || selectedMerchant.location}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Area / Locality:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.area || '-'}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>City:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.city || '-'}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>6-digit Pincode:</span>
+                          <span style={{ fontWeight: 700, color: '#0F172A', fontFamily: 'monospace' }}>
+                            {selectedMerchant.pincode || '-'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Business, Tax & Banking Card */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <CreditCard size={15} color="#F59E0B" />
+                        <span>Business, Tax & Payout Details</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12.5 }}>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Business Type:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.businessType || 'Print Shop (Retail)'}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>GST Number:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A', fontFamily: 'monospace' }}>
+                            {selectedMerchant.gstNumber || 'Exempt / Not Provided'}
+                          </span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Shop License No:</span>
+                          <span style={{ fontWeight: 600, color: '#0F172A' }}>{selectedMerchant.shopLicenseNo || 'Not provided'}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>UPI ID for Payouts:</span>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              padding: '2px 8px',
+                              borderRadius: 6,
+                              backgroundColor: '#EFF6FF',
+                              color: '#1D4ED8',
+                              fontWeight: 700,
+                              fontFamily: 'monospace',
+                            }}
+                          >
+                            {selectedMerchant.upiId || 'Not provided'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Operating Hours Card */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Clock size={15} color="#059669" />
+                        <span>Operating Hours & Working Days</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12.5, marginBottom: 12 }}>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Opening Time:</span>
+                          <span style={{ fontWeight: 700, color: '#0F172A' }}>{selectedMerchant.openingTime || '09:00'}</span>
+                        </div>
+                        <div>
+                          <span style={{ color: '#64748B', display: 'block', marginBottom: 2 }}>Closing Time:</span>
+                          <span style={{ fontWeight: 700, color: '#0F172A' }}>{selectedMerchant.closingTime || '21:00'}</span>
+                        </div>
+                      </div>
+                      <div>
+                        <span style={{ color: '#64748B', display: 'block', marginBottom: 6, fontSize: 12 }}>Working Days:</span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
+                            const isWorking = workingDaysList.includes(day);
+                            return (
+                              <span
+                                key={day}
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  padding: '3px 8px',
+                                  borderRadius: 6,
+                                  backgroundColor: isWorking ? '#ECFDF5' : '#F1F5F9',
+                                  color: isWorking ? '#059669' : '#94A3B8',
+                                  border: `1px solid ${isWorking ? '#A7F3D0' : '#E2E8F0'}`,
+                                }}
+                              >
+                                {isWorking ? '✓ ' : ''}{day}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: VERIFICATION DOCUMENTS & PHOTOS */}
+                {drawerTab === 'documents' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                    {/* KYC Checklist Status Banner */}
+                    <div
+                      style={{
+                        padding: '14px 16px',
+                        borderRadius: 10,
+                        backgroundColor: docsList.length > 0 || photosList.length > 0 ? '#ECFDF5' : '#FEF3C7',
+                        border: `1px solid ${docsList.length > 0 || photosList.length > 0 ? '#A7F3D0' : '#FDE68A'}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        {docsList.length > 0 || photosList.length > 0 ? (
+                          <ShieldCheck size={20} color="#059669" />
+                        ) : (
+                          <AlertTriangle size={20} color="#D97706" />
+                        )}
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: docsList.length > 0 || photosList.length > 0 ? '#065F46' : '#92400E' }}>
+                            {docsList.length > 0 || photosList.length > 0
+                              ? `Verification Assets Attached (${docsList.length} docs, ${photosList.length} photos)`
+                              : 'No Verification Assets Uploaded Yet'}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: docsList.length > 0 || photosList.length > 0 ? '#047857' : '#B45309' }}>
+                            {docsList.length > 0 || photosList.length > 0
+                              ? 'Carefully preview each uploaded document and photo before approving the merchant.'
+                              : 'Merchant has not uploaded KYC proof. If in doubt, add a comment in the Doubts & Comments tab.'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Uploaded Documents List */}
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <FileText size={15} color="#5000F6" />
+                        <span>Uploaded Business & KYC Documents ({docsList.length})</span>
+                      </div>
+
+                      {docsList.length === 0 ? (
+                        <div
+                          style={{
+                            padding: '24px 20px',
+                            textAlign: 'center',
+                            backgroundColor: '#F8FAFC',
+                            borderRadius: 10,
+                            border: '1px dashed #CBD5E1',
+                            color: '#64748B',
+                            fontSize: 12.5,
+                          }}
+                        >
+                          No business verification documents uploaded.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {docsList.map((doc: any, idx: number) => {
+                            const name = doc.name || `Document_${idx + 1}`;
+                            const type = doc.type || 'Business Verification Document';
+                            const url = doc.url || '';
+                            const isImg = url.startsWith('data:image') || url.includes('.jpg') || url.includes('.png') || url.includes('.jpeg');
+
+                            return (
+                              <div
+                                key={doc.id || idx}
+                                style={{
+                                  padding: '12px 16px',
+                                  backgroundColor: '#FFFFFF',
+                                  border: '1px solid #E2E8F0',
+                                  borderRadius: 10,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 12,
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                                  <div
+                                    style={{
+                                      width: 38,
+                                      height: 38,
+                                      borderRadius: 8,
+                                      backgroundColor: isImg ? '#EFF6FF' : '#FEF2F2',
+                                      color: isImg ? '#2563EB' : '#DC2626',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    {isImg ? <ImageIcon size={18} /> : <FileText size={18} />}
+                                  </div>
+                                  <div style={{ minWidth: 0, flex: 1 }}>
+                                    <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                      {name}
+                                    </div>
+                                    <div style={{ fontSize: 11, color: '#64748B', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                                      <span style={{ padding: '1px 6px', backgroundColor: '#F1F5F9', borderRadius: 4, fontWeight: 600 }}>{type}</span>
+                                      {doc.uploadedAt && <span>Uploaded: {new Date(doc.uploadedAt).toLocaleDateString()}</span>}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  {url && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewMedia({ url, name, type })}
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 5,
+                                        padding: '6px 12px',
+                                        borderRadius: 6,
+                                        backgroundColor: '#5000F6',
+                                        color: '#FFFFFF',
+                                        border: 'none',
+                                        fontSize: 12,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      <Eye size={13} />
+                                      <span>Preview</span>
+                                    </button>
+                                  )}
+                                  {url && url.startsWith('http') && (
+                                    <a
+                                      href={url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{
+                                        padding: '6px 10px',
+                                        borderRadius: 6,
+                                        border: '1px solid #E2E8F0',
+                                        backgroundColor: '#FFFFFF',
+                                        color: '#475569',
+                                        fontSize: 12,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                      }}
+                                    >
+                                      <ExternalLink size={13} />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Storefront & Workshop Photos */}
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <ImageIcon size={15} color="#059669" />
+                        <span>Storefront & Machine Photos ({photosList.length})</span>
+                      </div>
+
+                      {photosList.length === 0 ? (
+                        <div
+                          style={{
+                            padding: '24px 20px',
+                            textAlign: 'center',
+                            backgroundColor: '#F8FAFC',
+                            borderRadius: 10,
+                            border: '1px dashed #CBD5E1',
+                            color: '#64748B',
+                            fontSize: 12.5,
+                          }}
+                        >
+                          No storefront photos uploaded yet.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                          {photosList.map((photo: any, idx: number) => {
+                            const url = typeof photo === 'string' ? photo : photo.url;
+                            const name = (typeof photo === 'object' && photo.name) ? photo.name : `Shop Photo ${idx + 1}`;
+                            return (
+                              <div
+                                key={idx}
+                                onClick={() => setPreviewMedia({ url, name, type: 'Storefront Photo' })}
+                                style={{
+                                  backgroundColor: '#FFFFFF',
+                                  border: '1px solid #E2E8F0',
+                                  borderRadius: 10,
+                                  overflow: 'hidden',
+                                  cursor: 'pointer',
+                                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform = 'translateY(-2px)';
+                                  e.currentTarget.style.boxShadow = '0 6px 14px rgba(0,0,0,0.08)';
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = 'none';
+                                  e.currentTarget.style.boxShadow = 'none';
+                                }}
+                              >
+                                <div style={{ height: 130, backgroundColor: '#0F172A', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  <img
+                                    src={url}
+                                    alt={name}
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    onError={(e) => {
+                                      (e.currentTarget as any).src = 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=400&q=80';
+                                    }}
+                                  />
+                                </div>
+                                <div style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5, color: '#334155' }}>
+                                  <span style={{ fontWeight: 600 }}>{name}</span>
+                                  <span style={{ color: '#5000F6', fontWeight: 700, fontSize: 11 }}>Click to view</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: SERVICES & PRICING RATES */}
+                {drawerTab === 'services' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Services Selected */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Layers size={15} color="#5000F6" />
+                        <span>Services Offered by Merchant</span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {servicesList.map((svc: string, i: number) => (
+                          <span
+                            key={i}
+                            style={{
+                              padding: '5px 12px',
+                              borderRadius: 20,
+                              backgroundColor: '#F5F3FF',
+                              color: '#5000F6',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              border: '1px solid #DDD6FE',
+                            }}
+                          >
+                            ✓ {svc}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Base Print Rates */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Tag size={15} color="#10B981" />
+                        <span>Base Standard Print Rates (Per Unit)</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                          <div style={{ fontSize: 11, color: '#64748B' }}>A4 B&W</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
+                            ₹{selectedMerchant.bwPrice ? Number(selectedMerchant.bwPrice).toFixed(2) : '2.00'}
+                          </div>
+                        </div>
+                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                          <div style={{ fontSize: 11, color: '#64748B' }}>A4 Color</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>
+                            ₹{selectedMerchant.colorPrice ? Number(selectedMerchant.colorPrice).toFixed(2) : '8.00'}
+                          </div>
+                        </div>
+                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                          <div style={{ fontSize: 11, color: '#64748B' }}>A3 B&W</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>₹4.00</div>
+                        </div>
+                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                          <div style={{ fontSize: 11, color: '#64748B' }}>A3 Color</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>₹15.00</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Paper Rates & Combinations */}
+                    {Array.isArray(selectedMerchant.pricingCombinations) && selectedMerchant.pricingCombinations.length > 0 && (
+                      <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10 }}>
+                          Paper Rate Matrix ({selectedMerchant.pricingCombinations.length} combinations)
+                        </div>
+                        <div style={{ overflowX: 'auto' }}>
+                          <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                            <thead>
+                              <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B' }}>
+                                <th style={{ padding: '8px 10px' }}>Size</th>
+                                <th style={{ padding: '8px 10px' }}>GSM / Texture</th>
+                                <th style={{ padding: '8px 10px' }}>Mode</th>
+                                <th style={{ padding: '8px 10px', textAlign: 'right' }}>Rate (₹)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {selectedMerchant.pricingCombinations.slice(0, 8).map((pc: any, idx: number) => (
+                                <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                  <td style={{ padding: '8px 10px', fontWeight: 600 }}>{pc.paperSize || 'A4'}</td>
+                                  <td style={{ padding: '8px 10px', color: '#475569' }}>{pc.paperTexture || 'Plain Paper'} {pc.gsm ? `(${pc.gsm})` : ''}</td>
+                                  <td style={{ padding: '8px 10px' }}>{pc.printMode || 'B&W'}</td>
+                                  <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: '#0F172A' }}>
+                                    ₹{pc.pricePerUnit || pc.price || '0.00'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 4: ADMIN COMMENTS & DOUBTS (VISIBLE TO MERCHANT) */}
+                {drawerTab === 'comments' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Information Notice */}
+                    <div
+                      style={{
+                        padding: '12px 16px',
+                        borderRadius: 10,
+                        backgroundColor: '#EFF6FF',
+                        border: '1px solid #BFDBFE',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <MessageSquare size={18} color="#2563EB" />
+                      <div style={{ fontSize: 12, color: '#1E40AF', lineHeight: 1.5 }}>
+                        <strong>Two-way Merchant Review Chat:</strong> Questions or doubts added here are shown directly on the merchant portal and in their submission review modal.
+                      </div>
+                    </div>
+
+                    {/* New Comment Input Box */}
+                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0F172A' }}>
+                        Write a Query / Comment for this Merchant
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={newCommentText}
+                        onChange={(e) => setNewCommentText(e.target.value)}
+                        placeholder="e.g. GST certificate page 2 is missing. Please upload a clear scan so we can verify and approve."
+                        style={{
+                          width: '100%',
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          border: '1px solid #CBD5E1',
+                          fontSize: 13,
+                          outline: 'none',
+                          resize: 'vertical',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+
+                      {/* Quick Templates */}
+                      <div>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 4 }}>
+                          Quick Templates:
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {[
+                            'Please upload a clearer copy of GST certificate',
+                            'Please upload storefront photo showing the shop signboard',
+                            'Please verify and re-enter your UPI ID for payouts',
+                            'Please provide your valid Shop & Establishment License',
+                          ].map((tmpl, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setNewCommentText(tmpl)}
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: 6,
+                                backgroundColor: '#F8FAFC',
+                                border: '1px solid #E2E8F0',
+                                color: '#475569',
+                                fontSize: 11,
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                              }}
+                            >
+                              + {tmpl}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Comment Action Buttons */}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+                        <button
+                          type="button"
+                          disabled={isSendingComment || !newCommentText.trim()}
+                          onClick={() => handleSendComment()}
+                          style={{
+                            padding: '8px 14px',
+                            borderRadius: 8,
+                            backgroundColor: '#F1F5F9',
+                            color: '#334155',
+                            border: '1px solid #CBD5E1',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: newCommentText.trim() ? 'pointer' : 'not-allowed',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Send size={13} />
+                          <span>Post Note (Keep Pending)</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSendingComment || !newCommentText.trim()}
+                          onClick={() => handleSendComment('action_required')}
+                          style={{
+                            padding: '8px 16px',
+                            borderRadius: 8,
+                            backgroundColor: '#D97706',
+                            color: '#FFFFFF',
+                            border: 'none',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: newCommentText.trim() ? 'pointer' : 'not-allowed',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <AlertTriangle size={13} />
+                          <span>Request Changes (Notify Merchant)</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Comments History Thread */}
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10 }}>
+                        Review Thread History ({commentsList.length})
+                      </div>
+                      {commentsList.length === 0 ? (
+                        <div
+                          style={{
+                            padding: '24px 20px',
+                            textAlign: 'center',
+                            backgroundColor: '#F8FAFC',
+                            borderRadius: 10,
+                            border: '1px dashed #CBD5E1',
+                            color: '#64748B',
+                            fontSize: 12.5,
+                          }}
+                        >
+                          No doubts or comments recorded yet. If you have questions before approving, write them above.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          {commentsList.map((comm: any, idx: number) => (
+                            <div
+                              key={comm.id || idx}
+                              style={{
+                                padding: '12px 16px',
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #E2E8F0',
+                                borderRadius: 10,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 4,
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span style={{ fontSize: 12, fontWeight: 700, color: '#5000F6' }}>
+                                    {comm.author || 'Admin Team'}
+                                  </span>
+                                  {comm.statusChange && (
+                                    <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 4, backgroundColor: '#FEF3C7', color: '#92400E' }}>
+                                      Marked: {comm.statusChange}
+                                    </span>
+                                  )}
+                                </div>
+                                <span style={{ fontSize: 11, color: '#94A3B8' }}>
+                                  {comm.createdAt ? new Date(comm.createdAt).toLocaleString() : 'Recently'}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: 13, color: '#1E293B', lineHeight: 1.5, marginTop: 2 }}>
+                                {comm.text}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Sticky Action Bar */}
+              <div
+                style={{
+                  padding: '16px 24px',
+                  borderTop: '1px solid #E2E8F0',
+                  backgroundColor: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>
+                    Approval & Verification Action
+                  </div>
+                  <div style={{ fontSize: 11, color: '#64748B' }}>
+                    Verify documents before approving store to go live
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {selectedMerchant.status !== 'Verified' && (
+                    <button
+                      type="button"
+                      onClick={() => setDrawerTab('comments')}
+                      style={{
+                        padding: '9px 14px',
+                        borderRadius: 8,
+                        border: '1px solid #E2E8F0',
+                        backgroundColor: '#F8FAFC',
+                        color: '#475569',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <MessageSquare size={14} color="#64748B" />
+                      <span>Have Doubts?</span>
+                    </button>
+                  )}
+
+                  {selectedMerchant.status !== 'Verified' && (
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => handleUpdateStatus(selectedMerchant.shopId, 'approved')}
+                      style={{
+                        padding: '10px 18px',
+                        borderRadius: 8,
+                        border: 'none',
+                        backgroundColor: '#10B981',
+                        color: '#FFFFFF',
+                        fontWeight: 700,
+                        fontSize: 13,
+                        cursor: isUpdating ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        boxShadow: '0 2px 8px rgba(16,185,129,0.3)',
+                      }}
+                    >
+                      <CheckCircle2 size={16} />
+                      <span>Approve & Verify Print Shop</span>
+                    </button>
+                  )}
+
+                  {selectedMerchant.status !== 'Inactive' && (
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => handleUpdateStatus(selectedMerchant.shopId, 'rejected')}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 8,
+                        border: '1px solid #FCA5A5',
+                        backgroundColor: '#FEF2F2',
+                        color: '#DC2626',
+                        fontWeight: 600,
+                        fontSize: 12.5,
+                        cursor: isUpdating ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <Ban size={14} />
+                      <span>Suspend</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </Drawer>
+
+      {/* Document / Photo Lightbox Preview Modal */}
+      {previewMedia && (
+        <div
+          onClick={() => setPreviewMedia(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100,
+            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            animation: 'fadeIn 0.2s ease-in-out',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 820,
+              maxHeight: '90vh',
+              backgroundColor: '#FFFFFF',
+              borderRadius: 16,
+              overflow: 'hidden',
+              boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                padding: '14px 20px',
+                borderBottom: '1px solid #E2E8F0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#F8FAFC',
+              }}
+            >
+              <div>
+                <span style={{ fontWeight: 700, fontSize: 14, color: '#0F172A' }}>
+                  {previewMedia.name}
+                </span>
+                {previewMedia.type && (
+                  <span style={{ fontSize: 11, color: '#64748B', marginLeft: 8, padding: '2px 6px', backgroundColor: '#E2E8F0', borderRadius: 4 }}>
+                    {previewMedia.type}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewMedia(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: '#64748B',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <X size={16} />
+                <span>Close</span>
+              </button>
+            </div>
+            <div
+              style={{
+                padding: 20,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'auto',
+                backgroundColor: '#0F172A',
+                minHeight: 340,
+              }}
+            >
+              {previewMedia.url.startsWith('data:image') ||
+              previewMedia.url.includes('.png') ||
+              previewMedia.url.includes('.jpg') ||
+              previewMedia.url.includes('.jpeg') ||
+              previewMedia.url.includes('images') ||
+              previewMedia.type === 'Storefront Photo' ? (
+                <img
+                  src={previewMedia.url}
+                  alt={previewMedia.name}
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '72vh',
+                    objectFit: 'contain',
+                    borderRadius: 8,
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                  }}
+                  onError={(e) => {
+                    (e.currentTarget as any).src = 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=800&q=80';
+                  }}
+                />
+              ) : (
+                <iframe
+                  src={previewMedia.url}
+                  title={previewMedia.name}
+                  style={{ width: '100%', height: '70vh', border: 'none', borderRadius: 8, backgroundColor: '#FFFFFF' }}
+                />
+              )}
             </div>
           </div>
-        )}
-      </Drawer>
+        </div>
+      )}
     </div>
   );
 };

@@ -91,8 +91,18 @@ export const api = {
   },
 
   // Merchant Actions
-  updateMerchantStatus: async (shopId: string, status: string): Promise<any> => {
-    const res = await client.put(`/admin/merchants/${encodeURIComponent(shopId)}/status`, { status });
+  updateMerchantStatus: async (shopId: string, status: string, comment?: string): Promise<any> => {
+    const res = await client.put(`/admin/merchants/${encodeURIComponent(shopId)}/status`, { status, comment });
+    return res.data.data;
+  },
+
+  addMerchantComment: async (shopId: string, text: string, statusChange?: string): Promise<any> => {
+    const res = await client.post(`/admin/merchants/${encodeURIComponent(shopId)}/comments`, { text, statusChange });
+    return res.data.data;
+  },
+
+  getMerchantDetails: async (shopId: string): Promise<any> => {
+    const res = await client.get(`/admin/merchants/${encodeURIComponent(shopId)}`);
     return res.data.data;
   },
 
