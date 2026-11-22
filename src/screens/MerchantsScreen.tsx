@@ -1185,68 +1185,100 @@ export const MerchantsScreen: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Base Print Rates */}
-                    <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Tag size={15} color="#10B981" />
-                        <span>Base Standard Print Rates (Per Unit)</span>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>A4 B&W</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
-                            ₹{selectedMerchant.bwPrice ? Number(selectedMerchant.bwPrice).toFixed(2) : '2.00'}
+                    {/* Quick Standard Print Rates (All from merchant configuration) */}
+                    {(() => {
+                      const pricingList = parseArray(selectedMerchant.pricingCombinations);
+                      const a4Bw = selectedMerchant.bwPrice ?? pricingList.find((p: any) => p.paperSize === 'A4' && (p.printMode?.toLowerCase().includes('white') || p.printMode?.toLowerCase().includes('b&w')))?.pricePerUnit ?? 3;
+                      const a4Col = selectedMerchant.colorPrice ?? pricingList.find((p: any) => p.paperSize === 'A4' && p.printMode?.toLowerCase() === 'color')?.pricePerUnit ?? 8;
+                      const a3Bw = pricingList.find((p: any) => p.paperSize === 'A3' && (p.printMode?.toLowerCase().includes('white') || p.printMode?.toLowerCase().includes('b&w')))?.pricePerUnit ?? 6;
+                      const a3Col = pricingList.find((p: any) => p.paperSize === 'A3' && p.printMode?.toLowerCase() === 'color')?.pricePerUnit ?? 15;
+                      const a0Bw = pricingList.find((p: any) => p.paperSize === 'A0' && (p.printMode?.toLowerCase().includes('white') || p.printMode?.toLowerCase().includes('b&w')))?.pricePerUnit ?? 40;
+                      const a0Col = pricingList.find((p: any) => p.paperSize === 'A0' && p.printMode?.toLowerCase() === 'color')?.pricePerUnit ?? 80;
+
+                      return (
+                        <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <Tag size={15} color="#10B981" />
+                            <span>Standard Document Print Rates (Configured by Merchant)</span>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+                            <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>A4 B&W</div>
+                              <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
+                                ₹{Number(a4Bw).toFixed(2)}
+                              </div>
+                            </div>
+                            <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>A4 Color</div>
+                              <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>
+                                ₹{Number(a4Col).toFixed(2)}
+                              </div>
+                            </div>
+                            <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>A3 B&W</div>
+                              <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
+                                ₹{Number(a3Bw).toFixed(2)}
+                              </div>
+                            </div>
+                            <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>A3 Color</div>
+                              <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>
+                                ₹{Number(a3Col).toFixed(2)}
+                              </div>
+                            </div>
+                            <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>A0 B&W</div>
+                              <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
+                                ₹{Number(a0Bw).toFixed(2)}
+                              </div>
+                            </div>
+                            <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>A0 Color</div>
+                              <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>
+                                ₹{Number(a0Col).toFixed(2)}
+                              </div>
+                            </div>
                           </div>
                         </div>
-                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>A4 Color</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>
-                            ₹{selectedMerchant.colorPrice ? Number(selectedMerchant.colorPrice).toFixed(2) : '8.00'}
-                          </div>
-                        </div>
-                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>A3 B&W</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>₹4.00</div>
-                        </div>
-                        <div style={{ padding: '10px 12px', backgroundColor: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0', textAlign: 'center' }}>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>A3 Color</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#5000F6', marginTop: 2 }}>₹15.00</div>
-                        </div>
-                      </div>
-                    </div>
+                      );
+                    })()}
 
                     {/* Paper Rates & Combinations */}
-                    {Array.isArray(selectedMerchant.pricingCombinations) && selectedMerchant.pricingCombinations.length > 0 && (
-                      <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10 }}>
-                          Paper Rate Matrix ({selectedMerchant.pricingCombinations.length} combinations)
-                        </div>
-                        <div style={{ overflowX: 'auto' }}>
-                          <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-                            <thead>
-                              <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B' }}>
-                                <th style={{ padding: '8px 10px' }}>Size</th>
-                                <th style={{ padding: '8px 10px' }}>GSM / Texture</th>
-                                <th style={{ padding: '8px 10px' }}>Mode</th>
-                                <th style={{ padding: '8px 10px', textAlign: 'right' }}>Rate (₹)</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {selectedMerchant.pricingCombinations.slice(0, 8).map((pc: any, idx: number) => (
-                                <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                  <td style={{ padding: '8px 10px', fontWeight: 600 }}>{pc.paperSize || 'A4'}</td>
-                                  <td style={{ padding: '8px 10px', color: '#475569' }}>{pc.paperTexture || 'Plain Paper'} {pc.gsm ? `(${pc.gsm})` : ''}</td>
-                                  <td style={{ padding: '8px 10px' }}>{pc.printMode || 'B&W'}</td>
-                                  <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: '#0F172A' }}>
-                                    ₹{pc.pricePerUnit || pc.price || '0.00'}
-                                  </td>
+                    {(() => {
+                      const pricingList = parseArray(selectedMerchant.pricingCombinations);
+                      if (pricingList.length === 0) return null;
+                      return (
+                        <div style={{ padding: 16, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 10 }}>
+                            Paper Rate Matrix ({pricingList.length} combinations)
+                          </div>
+                          <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                              <thead>
+                                <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#64748B' }}>
+                                  <th style={{ padding: '8px 10px' }}>Size</th>
+                                  <th style={{ padding: '8px 10px' }}>GSM / Texture</th>
+                                  <th style={{ padding: '8px 10px' }}>Mode</th>
+                                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Rate (₹)</th>
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                              </thead>
+                              <tbody>
+                                {pricingList.map((pc: any, idx: number) => (
+                                  <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>{pc.paperSize || 'A4'}</td>
+                                    <td style={{ padding: '8px 10px', color: '#475569' }}>{pc.paperTexture || 'Plain Paper'} {pc.gsm ? `(${pc.gsm})` : ''}</td>
+                                    <td style={{ padding: '8px 10px' }}>{pc.printMode || 'B&W'}</td>
+                                    <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: '#0F172A' }}>
+                                      ₹{Number(pc.pricePerUnit || pc.price || 0).toFixed(2)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 )}
 
