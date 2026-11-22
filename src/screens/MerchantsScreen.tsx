@@ -36,7 +36,7 @@ export const MerchantsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<MerchantsAnalytics | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'verified' | 'pending' | 'inactive'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'verified' | 'pending' | 'resubmitted' | 'inactive'>('all');
   const [locationFilter, setLocationFilter] = useState<string>('all');
   const [selectedMerchant, setSelectedMerchant] = useState<MerchantItem | null>(null);
   const [drawerTab, setDrawerTab] = useState<'details' | 'documents' | 'services' | 'comments'>('details');
@@ -72,8 +72,8 @@ export const MerchantsScreen: React.FC = () => {
 
   const handleSelectMerchant = async (shop: MerchantItem) => {
     setSelectedMerchant(shop);
-    // If merchant is pending verification, open documents tab by default for quicker review
-    setDrawerTab(shop.status === 'Pending' ? 'documents' : 'details');
+    // If merchant is pending verification or resubmitted, open documents tab by default for quicker review
+    setDrawerTab((shop.status === 'Pending' || shop.status === 'Resubmitted' || shop.isResubmitted) ? 'documents' : 'details');
     try {
       const fresh = await api.getMerchantDetails(shop.shopId);
       if (fresh) {
@@ -155,14 +155,16 @@ export const MerchantsScreen: React.FC = () => {
 
     if (!matchesLoc || !matchesSearch) return false;
     if (statusFilter === 'verified') return m.status === 'Verified';
-    if (statusFilter === 'pending') return m.status === 'Pending';
-    if (statusFilter === 'inactive') return m.status === 'Inactive';
+    if (statusFilter === 'pending') return m.status === 'Pending' || m.status === 'Resubmitted' || m.isResubmitted;
+    if (statusFilter === 'resubmitted') return m.status === 'Resubmitted' || m.isResubmitted;
+    if (statusFilter === 'inactive') return m.status === 'Inactive' || m.status === 'Action Required';
     return true;
   });
 
   const totalMerchants = data?.totalMerchants || merchants.length;
   const verifiedCount = data?.activeMerchants ?? data?.merchantStatus?.active ?? merchants.filter((m) => m.status === 'Verified').length;
-  const pendingCount = data?.merchantStatus?.onboarding ?? merchants.filter((m) => m.status === 'Pending').length;
+  const resubmittedCount = data?.merchantStatus?.resubmitted ?? merchants.filter((m) => m.status === 'Resubmitted' || m.isResubmitted).length;
+  const pendingCount = data?.merchantStatus?.onboarding ?? merchants.filter((m) => m.status === 'Pending' || m.status === 'Resubmitted' || m.isResubmitted).length;
   const inactiveCount = data?.merchantStatus?.inactive ?? merchants.filter((m) => m.status === 'Inactive').length;
 
   return (
@@ -287,21 +289,38 @@ export const MerchantsScreen: React.FC = () => {
             <span style={{ fontSize: 13, color: '#64748B', fontWeight: 500 }}>Pending Review</span>
             <Clock size={16} color="#F59E0B" />
           </div>
-          <div style={{ fontSize: 28, fontWeight: 800, color: '#0F172A', letterSpacing: '-0.02em' }}>
-            {loading ? '...' : pendingCount}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <div style={{ fontSize: 28, fontWeight: 800, color: '#0F172A', letterSpacing: '-0.02em' }}>
+              {loading ? '...' : pendingCount}
+            </div>
+            {resubmittedCount > 0 && (
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: '#4F46E5',
+                  backgroundColor: '#EEF2FF',
+                  border: '1px solid #C7D2FE',
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                {resubmittedCount} Resubmitted
+              </span>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span
               style={{
                 fontSize: 11,
                 fontWeight: 700,
-                color: '#D97706',
-                backgroundColor: '#FEF3C7',
+                color: resubmittedCount > 0 ? '#4F46E5' : '#D97706',
+                backgroundColor: resubmittedCount > 0 ? '#EEF2FF' : '#FEF3C7',
                 padding: '2px 6px',
                 borderRadius: 4,
               }}
             >
-              Needs KYC approval
+              {resubmittedCount > 0 ? `${resubmittedCount} awaiting re-verification` : 'Needs KYC approval'}
             </span>
           </div>
         </div>
@@ -357,6 +376,7 @@ export const MerchantsScreen: React.FC = () => {
             { id: 'all', label: `All Merchants (${totalMerchants})` },
             { id: 'verified', label: `Verified (${verifiedCount})` },
             { id: 'pending', label: `Pending (${pendingCount})` },
+            { id: 'resubmitted', label: `Resubmitted (${resubmittedCount})` },
             { id: 'inactive', label: `Inactive (${inactiveCount})` },
           ].map((tab) => (
             <button
@@ -583,33 +603,87 @@ export const MerchantsScreen: React.FC = () => {
                       ₹{shop.commission.toLocaleString()}
                     </td>
                     <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '3px 8px',
-                          borderRadius: 999,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          backgroundColor:
-                            shop.status === 'Verified'
-                              ? '#ECFDF5'
-                              : shop.status === 'Pending'
-                              ? '#FEF3C7'
-                              : shop.status === 'Action Required'
-                              ? '#EFF6FF'
-                              : '#F1F5F9',
-                          color:
-                            shop.status === 'Verified'
-                              ? '#059669'
-                              : shop.status === 'Pending'
-                              ? '#D97706'
-                              : shop.status === 'Action Required'
-                              ? '#2563EB'
-                              : '#64748B',
-                        }}
-                      >
-                        {shop.status}
-                      </span>
+                      {shop.status === 'Verified' ? (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            backgroundColor: '#ECFDF5',
+                            color: '#059669',
+                          }}
+                        >
+                          Verified
+                        </span>
+                      ) : (shop.status === 'Resubmitted' || shop.isResubmitted) ? (
+                        <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 2 }}>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              padding: '2.5px 8px',
+                              borderRadius: 999,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              backgroundColor: '#EEF2FF',
+                              color: '#4F46E5',
+                              border: '1px solid #C7D2FE',
+                              width: 'fit-content',
+                            }}
+                          >
+                            <RefreshCw size={10} />
+                            <span>Resubmitted</span>
+                          </span>
+                          <span style={{ fontSize: 10, color: '#D97706', fontWeight: 600, paddingLeft: 4 }}>
+                            Pending Review
+                          </span>
+                        </div>
+                      ) : shop.status === 'Pending' ? (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            backgroundColor: '#FEF3C7',
+                            color: '#D97706',
+                          }}
+                        >
+                          Pending
+                        </span>
+                      ) : shop.status === 'Action Required' ? (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            backgroundColor: '#EFF6FF',
+                            color: '#2563EB',
+                          }}
+                        >
+                          Action Required
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 700,
+                            backgroundColor: '#F1F5F9',
+                            color: '#64748B',
+                          }}
+                        >
+                          {shop.status}
+                        </span>
+                      )}
                     </td>
                     <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                       <button
@@ -717,33 +791,86 @@ export const MerchantsScreen: React.FC = () => {
                 </div>
 
                 <div style={{ textAlign: 'right' }}>
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      backgroundColor:
-                        selectedMerchant.status === 'Verified'
-                          ? '#ECFDF5'
-                          : selectedMerchant.status === 'Pending'
-                          ? '#FEF3C7'
-                          : selectedMerchant.status === 'Action Required'
-                          ? '#EFF6FF'
-                          : '#F1F5F9',
-                      color:
-                        selectedMerchant.status === 'Verified'
-                          ? '#059669'
-                          : selectedMerchant.status === 'Pending'
-                          ? '#D97706'
-                          : selectedMerchant.status === 'Action Required'
-                          ? '#2563EB'
-                          : '#64748B',
-                    }}
-                  >
-                    {selectedMerchant.status}
-                  </span>
+                  {selectedMerchant.status === 'Verified' ? (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        backgroundColor: '#ECFDF5',
+                        color: '#059669',
+                      }}
+                    >
+                      Verified
+                    </span>
+                  ) : (selectedMerchant.status === 'Resubmitted' || selectedMerchant.isResubmitted) ? (
+                    <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          backgroundColor: '#EEF2FF',
+                          color: '#4F46E5',
+                          border: '1px solid #C7D2FE',
+                        }}
+                      >
+                        <RefreshCw size={11} />
+                        <span>Resubmitted</span>
+                      </span>
+                      <span style={{ fontSize: 11, color: '#D97706', fontWeight: 600 }}>
+                        Pending Review
+                      </span>
+                    </div>
+                  ) : selectedMerchant.status === 'Pending' ? (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        backgroundColor: '#FEF3C7',
+                        color: '#D97706',
+                      }}
+                    >
+                      Pending
+                    </span>
+                  ) : selectedMerchant.status === 'Action Required' ? (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        backgroundColor: '#EFF6FF',
+                        color: '#2563EB',
+                      }}
+                    >
+                      Action Required
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        backgroundColor: '#F1F5F9',
+                        color: '#64748B',
+                      }}
+                    >
+                      {selectedMerchant.status}
+                    </span>
+                  )}
                   <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 3 }}>
                     Joined: {selectedMerchant.joinedOn}
                   </div>

@@ -147,8 +147,10 @@ export interface MerchantItem {
   orders: number;
   orderValue: number;
   commission: number;
-  status: 'Verified' | 'Pending' | 'Inactive' | string;
+  status: 'Verified' | 'Pending' | 'Resubmitted' | 'Inactive' | string;
   verificationStatus?: string;
+  isResubmitted?: boolean;
+  resubmittedAt?: string;
   joinedOn: string;
   lastActive: string;
 
@@ -185,6 +187,7 @@ export interface MerchantsAnalytics {
   merchantStatus: {
     active: number;
     onboarding: number;
+    resubmitted?: number;
     inactive: number;
     blocked: number;
   };
