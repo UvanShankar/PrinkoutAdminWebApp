@@ -14,7 +14,7 @@ import {
   User,
   Store,
 } from 'lucide-react';
-import api from '../services/api';
+import api, { resolveAdminDocUrl } from '../services/api';
 import { OrderItem } from '../types';
 import { Drawer } from '../components/Drawer';
 
@@ -389,7 +389,7 @@ export const OrdersScreen: React.FC = () => {
                   </div>
                 </div>
                 <a
-                  href={selectedOrder.fileUrl}
+                  href={resolveAdminDocUrl(selectedOrder.fileUrl, { download: true, filename: selectedOrder.fileName })}
                   target="_blank"
                   rel="noreferrer"
                   style={{

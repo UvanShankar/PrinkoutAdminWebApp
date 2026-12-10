@@ -28,7 +28,7 @@ import {
   CreditCard,
   Layers,
 } from 'lucide-react';
-import api from '../services/api';
+import api, { resolveAdminDocUrl } from '../services/api';
 import { MerchantsAnalytics, MerchantItem } from '../types';
 import { Drawer } from '../components/Drawer';
 
@@ -44,13 +44,7 @@ export const MerchantsScreen: React.FC = () => {
   const [isSendingComment, setIsSendingComment] = useState(false);
   const [previewMedia, setPreviewMedia] = useState<{ url: string; name: string; type?: string } | null>(null);
 
-  const resolveDocUrl = (url?: string) => {
-    if (!url) return '';
-    if (url.includes('.s3.') && url.includes('amazonaws.com')) {
-      return `http://localhost:5000/api/v1/files/document-preview?url=${encodeURIComponent(url)}`;
-    }
-    return url;
-  };
+  const resolveDocUrl = (url?: string) => resolveAdminDocUrl(url);
   const [isUpdating, setIsUpdating] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 

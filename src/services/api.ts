@@ -15,11 +15,22 @@ const isLocalhost =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-const API_BASE_URL = isLocalhost
+export const API_BASE_URL = isLocalhost
   ? '/api/v1'
   : (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_BASE_URL)
     ? `${(import.meta as any).env.VITE_API_BASE_URL}/api/v1`
     : '/api/v1';
+
+export function resolveAdminDocUrl(url?: string, opts?: { download?: boolean; filename?: string }): string {
+  if (!url) return '';
+  if ((url.includes('.s3.') && url.includes('amazonaws.com')) || url.startsWith('shops/') || url.startsWith('uploads/')) {
+    const params = new URLSearchParams({ url });
+    if (opts?.download) params.set('download', '1');
+    if (opts?.filename) params.set('filename', opts.filename);
+    return `${API_BASE_URL}/files/document-preview?${params.toString()}`;
+  }
+  return url;
+}
 
 const client = axios.create({
   baseURL: API_BASE_URL,
