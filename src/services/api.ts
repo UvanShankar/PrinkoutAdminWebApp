@@ -23,6 +23,7 @@ export const API_BASE_URL = isLocalhost
 
 export function resolveAdminDocUrl(url?: string, opts?: { download?: boolean; filename?: string }): string {
   if (!url) return '';
+  if (url.includes('/files/document-preview') || url.includes('/files/proxy')) return url;
   if ((url.includes('.s3.') && url.includes('amazonaws.com')) || url.startsWith('shops/') || url.startsWith('uploads/')) {
     const params = new URLSearchParams({ url });
     if (opts?.download) params.set('download', '1');
