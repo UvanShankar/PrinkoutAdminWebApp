@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { downloadPdfBytes, generateQrStandeePdfBytes } from '../utils/qrStandeePdf';
+import { RealtimeToggleBanner } from '../components/RealtimeToggleBanner';
 
 interface QrLinkRow {
   qrId: string;
@@ -228,6 +229,8 @@ export const QrDropScreen: React.FC = () => {
 
   return (
     <div style={{ padding: '24px 32px 48px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <RealtimeToggleBanner />
+
       {bannerMsg && (
         <div
           style={{

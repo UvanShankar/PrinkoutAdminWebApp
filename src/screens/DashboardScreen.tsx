@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { OverviewAnalytics } from '../types';
+import { RealtimeToggleBanner } from '../components/RealtimeToggleBanner';
 
 interface DashboardScreenProps {
   onNavigate: (screen: string, subtab?: string) => void;
@@ -112,6 +113,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ onNavigate }) 
           </button>
         </div>
       </div>
+
+      {/* Real-Time WebSocket vs Polling Control */}
+      <RealtimeToggleBanner />
 
       {/* KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>

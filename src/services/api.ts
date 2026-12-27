@@ -171,6 +171,17 @@ export const api = {
     const res = await client.patch(`/admin/qr-drops/${encodeURIComponent(qrId)}/status`, { disabled });
     return res.data.data;
   },
+
+  // Real-Time Push (Cloudflare WebSockets vs Polling) Toggle
+  getRealtimeConfig: async (): Promise<any> => {
+    const res = await client.get('/admin/realtime-config');
+    return res.data.data;
+  },
+
+  updateRealtimeConfig: async (enabled: boolean): Promise<any> => {
+    const res = await client.put('/admin/realtime-config', { enabled });
+    return res.data.data;
+  },
 };
 
 export default api;
