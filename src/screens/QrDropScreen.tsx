@@ -207,9 +207,11 @@ export const QrDropScreen: React.FC = () => {
   const filteredLinks = qrLinks.filter(row => {
     if (statusFilter !== 'all' && row.status !== statusFilter) return false;
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
+      const qNoDash = q.replace(/-/g, '');
       return (
         row.qrId.toLowerCase().includes(q) ||
+        row.qrId.replace(/-/g, '').toLowerCase().includes(qNoDash) ||
         (row.shopName || '').toLowerCase().includes(q) ||
         (row.phone || '').toLowerCase().includes(q) ||
         (row.batchLabel || '').toLowerCase().includes(q)
