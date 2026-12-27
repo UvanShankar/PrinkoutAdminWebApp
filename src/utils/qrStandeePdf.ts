@@ -195,23 +195,23 @@ export async function generateQrStandeePdfBytes(standees: QrStandeeInput[]): Pro
       pageWidth
     );
 
-    // Shop Nameplate Box below QR (pre-filled if assigned, writable box if blank)
+    // Shop Nameplate Box below QR (shown when assigned to a shop)
     const nameBoxW = 310;
     const nameBoxH = 54;
     const nameBoxX = (pageWidth - nameBoxW) / 2;
     const nameBoxY = qrBoxY - 72;
 
-    page.drawRectangle({
-      x: nameBoxX,
-      y: nameBoxY,
-      width: nameBoxW,
-      height: nameBoxH,
-      color: white,
-      borderColor: borderGray,
-      borderWidth: 1.2,
-    });
-
     if (item.shopName) {
+      page.drawRectangle({
+        x: nameBoxX,
+        y: nameBoxY,
+        width: nameBoxW,
+        height: nameBoxH,
+        color: white,
+        borderColor: borderGray,
+        borderWidth: 1.2,
+      });
+
       drawCenteredText(
         page,
         item.shopName.toUpperCase().slice(0, 32),
@@ -230,29 +230,12 @@ export async function generateQrStandeePdfBytes(standees: QrStandeeInput[]): Pro
         mutedText,
         pageWidth
       );
-    } else {
-      drawCenteredText(
-        page,
-        'PRINT SHOP NAME',
-        nameBoxY + 33,
-        fontBold,
-        9.5,
-        mutedText,
-        pageWidth
-      );
-      page.drawRectangle({
-        x: nameBoxX + 26,
-        y: nameBoxY + 15,
-        width: nameBoxW - 52,
-        height: 1,
-        color: borderGray,
-      });
     }
 
-    // Supported formats + auto-delete privacy banner
+    // Supported formats footer label
     drawCenteredText(
       page,
-      'Supports PDF, Photos & Docs  •  Files auto-delete in 24 hrs',
+      'Supports PDF, Photos & Docs',
       92,
       fontRegular,
       9.5,

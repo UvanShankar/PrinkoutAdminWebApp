@@ -786,24 +786,24 @@ export const QrDropScreen: React.FC = () => {
                 <img src={previewQr.dataUrl} alt={previewQr.row.qrId} style={{ width: 190, height: 190, display: 'block' }} />
               </div>
 
-              <div
-                style={{
-                  marginTop: 14,
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  border: '1px solid #CBD5E1',
-                  backgroundColor: '#FFFFFF',
-                }}
-              >
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A' }}>
-                  {previewQr.row.shopName || 'PRINT SHOP NAME'}
+              {previewQr.row.shopName && (
+                <div
+                  style={{
+                    marginTop: 14,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid #CBD5E1',
+                    backgroundColor: '#FFFFFF',
+                  }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A' }}>
+                    {previewQr.row.shopName}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                    {`${previewQr.row.city ? `${previewQr.row.city} • ` : ''}Verified Prinkout Partner`}
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                  {previewQr.row.shopName
-                    ? `${previewQr.row.city ? `${previewQr.row.city} • ` : ''}Verified Prinkout Partner`
-                    : 'Ready-made standee nameplate'}
-                </div>
-              </div>
+              )}
 
               <div style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace', marginTop: 12, color: '#0F172A' }}>
                 QR ID: {previewQr.row.qrId}
