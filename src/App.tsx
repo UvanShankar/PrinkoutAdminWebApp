@@ -9,6 +9,7 @@ import { CustomersScreen } from './screens/CustomersScreen';
 import { PricingCommissionScreen } from './screens/PricingCommissionScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { ServiceLocationsScreen } from './screens/ServiceLocationsScreen';
+import { QrDropScreen } from './screens/QrDropScreen';
 import { AdminAuth } from './types';
 
 export default function App() {
@@ -78,6 +79,12 @@ export default function App() {
           subtitle: 'Define the exact cities, areas, and pincodes where Prinkout operates. Users and merchants outside these pincodes will see "Coming Soon".',
           breadcrumb: 'Platform Management',
         };
+      case 'qr-drops':
+        return {
+          title: 'Prinkout QR Drop & Standees',
+          subtitle: 'Generate unique counter QR standees, export printable GPay-style PDFs, and monitor per-merchant file drops.',
+          breadcrumb: 'Platform Management',
+        };
       case 'reports':
       default:
         return {
@@ -117,6 +124,7 @@ export default function App() {
           {activeScreen === 'customers' && <CustomersScreen />}
           {activeScreen === 'pricing' && <PricingCommissionScreen initialSubtab={pricingSubtab} />}
           {activeScreen === 'locations' && <ServiceLocationsScreen />}
+          {activeScreen === 'qr-drops' && <QrDropScreen />}
           {activeScreen === 'reports' && (
             <ReportsScreen
               initialSubtab={reportSubtab}

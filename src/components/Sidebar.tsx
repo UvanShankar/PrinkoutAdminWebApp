@@ -14,6 +14,7 @@ import {
   ChevronRight,
   LogOut,
   MapPin,
+  QrCode,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -38,6 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'pricing', label: 'Pricing & Commission', icon: BadgePercent },
     { id: 'locations', label: 'Service Locations', icon: MapPin },
+    { id: 'qr-drops', label: 'QR Drop', icon: QrCode },
   ];
 
   const reportTabs = [

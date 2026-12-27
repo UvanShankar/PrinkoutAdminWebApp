@@ -155,6 +155,22 @@ export const api = {
     const res = await client.get('/serviceability/check', { params: { pincode } });
     return res.data.data;
   },
+
+  // Admin QR Drop Management
+  getQrDropOverview: async (): Promise<any> => {
+    const res = await client.get('/admin/qr-drops/overview');
+    return res.data.data;
+  },
+
+  generateQrDropCodes: async (payload: { count: number; batchLabel?: string; shopId?: string }): Promise<any> => {
+    const res = await client.post('/admin/qr-drops/generate', payload);
+    return res.data.data;
+  },
+
+  toggleQrDropStatus: async (qrId: string, disabled: boolean): Promise<any> => {
+    const res = await client.patch(`/admin/qr-drops/${encodeURIComponent(qrId)}/status`, { disabled });
+    return res.data.data;
+  },
 };
 
 export default api;
