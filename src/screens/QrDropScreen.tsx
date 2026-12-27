@@ -67,11 +67,12 @@ export const QrDropScreen: React.FC = () => {
   const [batchLabel, setBatchLabel] = useState<string>('');
   const [preassignShopId, setPreassignShopId] = useState<string>('');
   const [selectedQrIds, setSelectedQrIds] = useState<Record<string, boolean>>({});
+  const [togglingQrIds, setTogglingQrIds] = useState<Record<string, boolean>>({});
   const [previewQr, setPreviewQr] = useState<{ row: QrLinkRow; dataUrl: string } | null>(null);
   const [bannerMsg, setBannerMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const fetchOverview = async () => {
-    setLoading(true);
+  const fetchOverview = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [overviewRes, merchantsRes] = await Promise.all([
         api.getQrDropOverview(),
@@ -89,7 +90,7 @@ export const QrDropScreen: React.FC = () => {
         text: err?.response?.data?.error || err?.message || 'Failed to load QR Drop inventory',
       });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -157,13 +158,39 @@ export const QrDropScreen: React.FC = () => {
   };
 
   const handleToggleDisabled = async (row: QrLinkRow) => {
+    if (togglingQrIds[row.qrId]) return;
+    const targetDisabled = row.status !== 'disabled';
+    setTogglingQrIds(prev => ({ ...prev, [row.qrId]: true }));
     try {
-      await api.toggleQrDropStatus(row.qrId, row.status !== 'disabled');
-      await fetchOverview();
+      const res = await api.toggleQrDropStatus(row.qrId, targetDisabled);
+      const nextStatus: QrLinkRow['status'] =
+        res?.qr?.status || (targetDisabled ? 'disabled' : row.shopId ? 'assigned' : 'unassigned');
+
+      setQrLinks(prev =>
+        prev.map(item => (item.qrId === row.qrId ? { ...item, status: nextStatus } : item))
+      );
+      setSummary(prev => {
+        if (!prev) return prev;
+        const next = { ...prev };
+        const adjust = (st: QrLinkRow['status'], delta: number) => {
+          if (st === 'assigned') next.assignedQrs = Math.max(0, next.assignedQrs + delta);
+          else if (st === 'unassigned') next.unassignedQrs = Math.max(0, next.unassignedQrs + delta);
+          else if (st === 'disabled') next.disabledQrs = Math.max(0, next.disabledQrs + delta);
+        };
+        adjust(row.status, -1);
+        adjust(nextStatus, 1);
+        return next;
+      });
     } catch (err: any) {
       setBannerMsg({
         type: 'error',
         text: err?.response?.data?.error || 'Could not update QR status',
+      });
+    } finally {
+      setTogglingQrIds(prev => {
+        const next = { ...prev };
+        delete next[row.qrId];
+        return next;
       });
     }
   };
@@ -707,19 +734,26 @@ export const QrDropScreen: React.FC = () => {
                         </button>
                         <button
                           type="button"
+                          disabled={Boolean(togglingQrIds[row.qrId])}
                           onClick={() => handleToggleDisabled(row)}
                           style={{
                             padding: '6px 10px',
+                            minWidth: 68,
                             borderRadius: 8,
                             border: '1px solid #E2E8F0',
                             backgroundColor: '#F8FAFC',
                             color: row.status === 'disabled' ? '#059669' : '#B91C1C',
                             fontSize: 12,
                             fontWeight: 600,
-                            cursor: 'pointer',
+                            cursor: togglingQrIds[row.qrId] ? 'wait' : 'pointer',
+                            opacity: togglingQrIds[row.qrId] ? 0.65 : 1,
                           }}
                         >
-                          {row.status === 'disabled' ? 'Enable' : 'Disable'}
+                          {togglingQrIds[row.qrId]
+                            ? 'Saving...'
+                            : row.status === 'disabled'
+                            ? 'Enable'
+                            : 'Disable'}
                         </button>
                       </div>
                     </td>
