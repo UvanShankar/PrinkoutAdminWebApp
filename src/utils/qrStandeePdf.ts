@@ -104,19 +104,10 @@ export async function generateQrStandeePdfBytes(standees: QrStandeeInput[]): Pro
     drawCenteredText(
       page,
       'SCAN TO SHARE FILES',
-      pageHeight - 146,
+      pageHeight - 152,
       fontBold,
       17,
       brandDark,
-      pageWidth
-    );
-    drawCenteredText(
-      page,
-      'No WhatsApp number or email typing needed',
-      pageHeight - 166,
-      fontRegular,
-      10.5,
-      mutedText,
       pageWidth
     );
 

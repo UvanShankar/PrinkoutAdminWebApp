@@ -769,9 +769,8 @@ export const QrDropScreen: React.FC = () => {
             </div>
 
             <div style={{ padding: '18px 22px' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A' }}>SCAN TO SHARE FILES</div>
-              <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 3, marginBottom: 14 }}>
-                No WhatsApp number or email needed
+              <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', marginBottom: 14 }}>
+                SCAN TO SHARE FILES
               </div>
 
               <div
