@@ -1,5 +1,7 @@
 import QRCode from 'qrcode';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import logoWhiteUrl from '../assets/prinkout-logo-white.png';
+import pMarkWhiteUrl from '../assets/prinkout-p-mark-white.png';
 
 export interface QrStandeeInput {
   qrId: string;
@@ -37,6 +39,13 @@ export async function generateQrStandeePdfBytes(standees: QrStandeeInput[]): Pro
   const pdfDoc = await PDFDocument.create();
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+  const [logoBytes, pMarkBytes] = await Promise.all([
+    fetch(logoWhiteUrl).then((r) => r.arrayBuffer()),
+    fetch(pMarkWhiteUrl).then((r) => r.arrayBuffer()),
+  ]);
+  const logoImage = await pdfDoc.embedPng(logoBytes);
+  const pMarkImage = await pdfDoc.embedPng(pMarkBytes);
 
   // A5 Portrait dimensions (points): 420 x 595
   const pageWidth = 420;
@@ -89,13 +98,20 @@ export async function generateQrStandeePdfBytes(standees: QrStandeeInput[]): Pro
       color: goldAccent,
     });
 
-    drawCenteredText(page, 'Prinkout.', pageHeight - 58, fontBold, 26, white, pageWidth);
+    const logoH = 44;
+    const logoW = Math.round(logoH * (logoImage.width / logoImage.height));
+    page.drawImage(logoImage, {
+      x: (pageWidth - logoW) / 2,
+      y: pageHeight - 69,
+      width: logoW,
+      height: logoH,
+    });
     drawCenteredText(
       page,
       'QR DROP  |  INSTANT PRINT SHARE',
-      pageHeight - 84,
+      pageHeight - 92,
       fontBold,
-      10.5,
+      10,
       rgb(0.81, 0.84, 0.99),
       pageWidth
     );
@@ -165,26 +181,27 @@ export async function generateQrStandeePdfBytes(standees: QrStandeeInput[]): Pro
       height: qrImgSize,
     });
 
-    // Center badge inside QR code ("P.")
-    const centerBadge = 34;
+    // Center badge inside QR code (Prinkout ink-nib mark)
+    const centerBadge = 36;
+    const badgeX = qrBoxX + (qrBoxSize - centerBadge) / 2;
+    const badgeY = qrBoxY + (qrBoxSize - centerBadge) / 2;
     page.drawRectangle({
-      x: qrBoxX + (qrBoxSize - centerBadge) / 2,
-      y: qrBoxY + (qrBoxSize - centerBadge) / 2,
+      x: badgeX,
+      y: badgeY,
       width: centerBadge,
       height: centerBadge,
       color: brandDark,
       borderColor: white,
       borderWidth: 2.5,
     });
-    drawCenteredText(
-      page,
-      'P.',
-      qrBoxY + qrBoxSize / 2 - 6,
-      fontBold,
-      15,
-      white,
-      pageWidth
-    );
+    const markH = 26;
+    const markW = Math.round(markH * (pMarkImage.width / pMarkImage.height));
+    page.drawImage(pMarkImage, {
+      x: badgeX + (centerBadge - markW) / 2,
+      y: badgeY + (centerBadge - markH) / 2,
+      width: markW,
+      height: markH,
+    });
 
     // Shop Nameplate Box below QR (shown when assigned to a shop)
     const nameBoxW = 310;

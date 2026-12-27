@@ -17,6 +17,7 @@ import {
 import api from '../services/api';
 import { downloadPdfBytes, generateQrStandeePdfBytes } from '../utils/qrStandeePdf';
 import { RealtimeToggleBanner } from '../components/RealtimeToggleBanner';
+import prinkoutLogoWhite from '../assets/prinkout-logo-white.png';
 
 interface QrLinkRow {
   qrId: string;
@@ -757,9 +758,13 @@ export const QrDropScreen: React.FC = () => {
               textAlign: 'center',
             }}
           >
-            <div style={{ backgroundColor: '#0F172A', padding: '18px 20px 14px', color: '#FFFFFF' }}>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>Prinkout.</div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#C7D2FE', letterSpacing: '0.08em', marginTop: 2 }}>
+            <div style={{ backgroundColor: '#0F172A', padding: '16px 20px 14px', color: '#FFFFFF' }}>
+              <img
+                src={prinkoutLogoWhite}
+                alt="Prinkout"
+                style={{ height: 34, width: 'auto', display: 'block', margin: '0 auto 6px' }}
+              />
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#C7D2FE', letterSpacing: '0.08em' }}>
                 QR DROP  •  INSTANT PRINT SHARE
               </div>
             </div>
